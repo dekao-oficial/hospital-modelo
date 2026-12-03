@@ -1,0 +1,58 @@
+# Hospital Modelo: gestão de materiais por setor e cirurgia (TOTVS Protheus · BackOffice)
+
+> **Projeto de estudo e portfólio.** O "Hospital Modelo" é fictício.
+>
+> **Não tenho ambiente Protheus** (é licenciado), então o código **não foi compilado**.
+> Cada função, rotina, tabela e ponto de entrada foi conferido no TDN (tdn.totvs.com); os links estão em [docs/04-fontes-tdn.md](docs/04-fontes-tdn.md).
+> O que eu não consegui confirmar está marcado no código com `// TODO: confirmar no TDN`.
+>
+> É assim que eu implementaria.
+
+## O problema
+
+Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de um jeito, o estoque é baixado no centro de custo errado, ninguém enxerga o consumo por setor e o material acaba sem aviso.
+
+## A solução (em construção)
+
+| # | Parte | Onde | Status |
+|---|---|---|---|
+| 1 | Dicionário de dados das tabelas de kit | [docs/01-dicionario-dados.md](docs/01-dicionario-dados.md) | ⏳ |
+| 2 | Cadastro MVC de kits cirúrgicos (capa + itens) | `src/cadastros/HMEST001.prw` | ⏳ |
+| 3 | Requisição de kit para cirurgia (MsExecAuto na MATA241 + transação) | `src/movimentos/HMEST002.prw` | ⏳ |
+| 4 | Ponto de entrada: exigir o centro de custo do setor | `src/pontos-entrada/` | ⏳ |
+| 5 | Relatório de consumo por setor/centro de custo (TReport + BeginSql) | `src/relatorios/HMEST003.prw` | ⏳ |
+| 6 | API REST em TLPP: saldo de material e registro de requisição | `src/api/HMESTAPI.tlpp` | ⏳ |
+| 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | `src/jobs/HMEST004.prw` | ⏳ |
+
+O plano completo está em [docs/00-plano.md](docs/00-plano.md).
+
+## Estrutura
+
+```
+├── README.md
+├── docs/
+│   ├── 00-plano.md               plano por dia e decisões em aberto
+│   ├── 01-dicionario-dados.md    tabelas, campos, índices, compartilhamento
+│   ├── 02-fluxo.md               diagrama do fluxo de ponta a ponta
+│   ├── 03-decisoes.md            decisões de projeto (padrão × customização)
+│   ├── 04-fontes-tdn.md          link do TDN de cada função usada
+│   ├── apresentacao-10min.md     roteiro da apresentação
+│   └── perguntas-banca.md        perguntas prováveis e respostas
+└── src/
+    ├── cadastros/                MVC
+    ├── movimentos/               rotinas que movimentam estoque
+    ├── pontos-entrada/           PEs (o nome do arquivo é o nome do PE)
+    ├── relatorios/               TReport
+    ├── api/                      REST em TLPP
+    └── jobs/                     processos agendados
+```
+
+## Convenções
+
+- **Nomes dos fontes:** `HM` (Hospital Modelo) + `EST` (estoque) + sequência, ex.: `HMEST001`. Oito caracteres porque, em ADVPL, o nome da função tem limite de 10 caracteres e o `U_` da User Function ocupa 2. `TODO: confirmar no TDN`
+- **Notação húngara:** `cTexto`, `nQuantidade`, `lOk`, `aItens`, `oModel`, `dData`.
+- **Variáveis sempre `Local`**, salvo quando a rotina padrão exige outra coisa (ex.: `lMsErroAuto`).
+- **Busca em tabela** sempre com `xFilial()`; área salva e restaurada com `GetArea()`/`RestArea()`.
+- **`RecLock`** sempre fechado com `MsUnlock`.
+- **Queries** sempre com `%notDel%` e `%xfilial%`.
+- **Tabelas do cliente** começam com `Z`; **campos do cliente em tabela padrão** levam `_X` (ex.: `D3_XKIT`).
