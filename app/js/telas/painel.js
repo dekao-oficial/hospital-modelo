@@ -3,15 +3,16 @@
  * principais de cada área. Gestão e Financeiro veem também o complexo inteiro, unidade ao lado de unidade.
  */
 import { esc, kpis, cartao, tabela, barras, chip, iconeTom, vazio, num, formatar } from "../ui.js";
-import { carregar } from "./comum.js";
+import { carregar, podeAbrir } from "./comum.js";
 
 const NOME_DOMINIO = { estoque: "Estoque", assistencial: "Assistencial", cirurgia: "Centro cirúrgico e farmácia", suprimentos: "Suprimentos",
   financeiro: "Financeiro e custos", patrimonio: "Patrimônio", academico: "Ensino e pesquisa" };
 const TOM_TEXTO = { critico: "crítico", atencao: "atenção", info: "informação" };
 
-export const listaAlertas = (alertas, limite = Infinity) => alertas.length
+// Alertas de todos os módulos aparecem para todos; o link só quando o perfil abre a tela de destino
+export const listaAlertas = (alertas, app, limite = Infinity) => alertas.length
   ? `<ul class="lista">${alertas.slice(0, limite).map(a => `<li><span class="ic ${esc(a.tom)}" aria-hidden="true">${iconeTom(a.tom)}</span>` +
-      `<span class="txt">${a.link ? `<a href="${esc(a.link)}">${esc(a.texto)}</a>` : esc(a.texto)}<small>${esc(a.modulo || NOME_DOMINIO[a.dominio] || a.dominio)} · ${TOM_TEXTO[a.tom] || a.tom}</small></span></li>`).join("")}</ul>`
+      `<span class="txt">${a.link && podeAbrir(app, a.link) ? `<a href="${esc(a.link)}">${esc(a.texto)}</a>` : esc(a.texto)}<small>${esc(a.modulo || NOME_DOMINIO[a.dominio] || a.dominio)} · ${esc(TOM_TEXTO[a.tom] || a.tom)}</small></span></li>`).join("")}</ul>`
   : `<p class="vazio">✓ Nada pendente nesta unidade.</p>`;
 
 export async function render(el, app) {
@@ -24,10 +25,10 @@ export async function render(el, app) {
     const porDominio = new Map();
     for (const i of p.indicadores) {
       if (!porDominio.has(i.dominio)) porDominio.set(i.dominio, []);
-      porDominio.get(i.dominio).push(i);
+      porDominio.get(i.dominio).push(podeAbrir(app, i.link) ? i : { ...i, link: undefined });
     }
     alvo.innerHTML = `<div class="grade">` +
-      cartao(listaAlertas(p.alertas, 8) + (p.alertas.length > 8 ? `<p><a href="#/alertas">Ver todos os ${p.alertas.length} alertas</a></p>` : ""),
+      cartao(listaAlertas(p.alertas, app, 8) + (p.alertas.length > 8 ? `<p><a href="#/alertas">Ver todos os ${p.alertas.length} alertas</a></p>` : ""),
         { titulo: `Atenção agora${p.alertas.length ? ` (${p.alertas.length})` : ""}`, tom: criticos ? "critico" : p.alertas.length ? "atencao" : "ok" }) +
       [...porDominio].map(([d, lista]) => cartao(kpis(lista), { titulo: NOME_DOMINIO[d] || d })).join("") + `</div>`;
   });
@@ -45,7 +46,7 @@ async function complexo(alvo, app) {
       `<div class="grade">` +
       cartao(tabela({ colunas: [
         { rotulo: "Unidade", f: u => `<b>${esc(u.sigla)}</b><span class="mut">${esc(u.nome)}</span>` },
-        { rotulo: "Alertas", f: u => u.criticos ? chip(`${u.criticos} crítico(s)`, "critico") + ` <span class="mut">${num(u.alertas)} no total</span>` : u.alertas ? chip(`${u.alertas}`, "atencao") : chip("nada pendente", "ok") },
+        { rotulo: "Alertas", f: u => u.criticos ? chip(`${u.criticos} crítico(s)`, "critico") + ` <span class="mut">${num(u.alertas)} no total</span>` : u.alertas ? chip(`${u.alertas} alerta(s)`, "atencao") : chip("nada pendente", "ok") },
         ...rotulos.map(r => ({ rotulo: r.rotulo, n: true, f: u => valor(u, r.rotulo) }))], linhas: c.unidades })) +
       cartao(barras({ titulo: "Consumo de materiais no mês, por unidade", dados: consumo, formato: "moeda" })) + `</div>`;
   });

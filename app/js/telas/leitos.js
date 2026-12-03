@@ -5,7 +5,7 @@
  * A faculdade (unidade 04) não tem leitos: a tela explica e não chama a API.
  */
 import { esc, br, num, moeda, chip, kpis, tabela, empilhadas, cartao, cabecalho, campo, selecao, botao, lerFormulario, vazio, erroCaixa, carregando } from "../ui.js";
-import { montarAbas, carregar, mostrarResultado, comBotao } from "./comum.js";
+import { montarAbas, carregar, mostrarResultado, comBotao, deuCerto } from "./comum.js";
 
 const ESCREVE = ["assistencial"];
 const ABAS = [
@@ -119,7 +119,7 @@ function acoesLeito(alvo, app, l, recarregar) {
       const caminho = `/api/hm/v1/leitos/${encodeURIComponent(l.codigo)}/situacao`, corpo = { situacao: a };
       const r = await app.chamar("POST", caminho, corpo);
       mostrarResultado(alvo, { metodo: "POST", caminho, corpo, r, titulo: `Leito ${l.codigo}: ${SITUACAO[a] || a}` });
-      if (r.status === 201) { app.toast(`Leito ${l.codigo}: ${(SITUACAO[a] || a).toLowerCase()}`); await recarregar(); }
+      if (deuCerto(r)) { app.toast(`Leito ${l.codigo}: ${(SITUACAO[a] || a).toLowerCase()}`); await recarregar(); }
       levarAte(alvo);
     });
   });
@@ -158,7 +158,7 @@ async function internar(el, app, pre) {
       mostrarResultado(alvo, { metodo: "POST", caminho, corpo, r, titulo: `Internação ${r.corpo.numero || ""}`,
         sucesso: c => `<p>Leito <b>${esc(c.leito)}</b> agora está ocupado. Entrada em ${br(c.entrada)}.</p>` +
           `<div class="acoes"><a class="go" href="#/leitos/internados">Ver internados</a><a href="#/leitos/mapa">Ver mapa</a></div>` });
-      if (r.status === 201) {
+      if (deuCerto(r)) {
         app.toast(`Internação ${r.corpo.numero} gravada no leito ${r.corpo.leito}`);
         // O paciente e o leito saem das listas; o resto do formulário fica limpo para a próxima
         f.prontuario.querySelector(`option[value="${CSS.escape(corpo.prontuario)}"]`)?.remove();
@@ -177,11 +177,10 @@ function contaHTML(c) {
       [`Diárias <span class="mut">${num(conta.dias)} dia(s)</span>`, moeda(conta.valorDiarias)],
       [`Materiais e medicamentos <span class="mut">${num(conta.materiais.length)} item(ns)</span>`, moeda(conta.valorMateriais)],
       ["<b>Total da conta</b>", `<b>${moeda(conta.total)}</b>`]] }) +
+    // 3 colunas (dias × diária embaixo do período) para caber num celular de 375 px sem rolar de lado
     tabela({ legenda: "Diárias (um período por leito)", colunas: [
       { rotulo: "Leito", f: d => `${esc(d.leito)}<span class="mut">${esc(d.tipo)}</span>` },
-      { rotulo: "Período", f: d => `${br(d.de)} a ${br(d.ate)}` },
-      { rotulo: "Dias", n: true, f: d => num(d.dias) },
-      { rotulo: "Diária", n: true, f: d => moeda(d.diaria) },
+      { rotulo: "Período", f: d => `${br(d.de)} a ${br(d.ate)}<span class="mut">${num(d.dias)} dia(s) × ${moeda(d.diaria)}</span>` },
       { rotulo: "Valor", n: true, f: d => moeda(d.valor) }], linhas: conta.diarias }) +
     (conta.materiais.length ? tabela({ legenda: "Materiais e medicamentos do paciente nesta unidade (SD3)", colunas: [
       { rotulo: "Material", f: m => `${esc(m.descricao)}<span class="mut">${esc(m.produto)}</span>` },
@@ -194,7 +193,7 @@ function cartaoInternado(i, escreve) {
   const longa = i.dias > PERMANENCIA_LONGA;
   return cartao(
     `<p><a href="${linkFicha(i.prontuario)}"><b>${esc(i.paciente)}</b></a> <span class="mut">pront. ${esc(i.prontuario)} · ${textoIdade(i)} · ${esc(i.convenio)}</span></p>` +
-    (i.alergias.length ? `<p>${i.alergias.map(a => chip(`alergia: ${a}`, "critico")).join(" ")}</p>` : "") +
+    (i.alergias.length ? `<p>${i.alergias.map(a => chip(`alergia: ${a}`, "atencao")).join(" ")}</p>` : "") +
     `<p>${chip(`${i.dias} dia(s)`, longa ? "atencao" : "info")} desde ${br(i.entrada)}${longa ? ` <span class="mut">(mais de ${PERMANENCIA_LONGA} dias)</span>` : ""}</p>` +
     `<p class="mut">${esc(i.motivo)} · ${esc(i.medico)}${i.transferencias.length ? ` · ${i.transferencias.length} transferência(s)` : ""}</p>` +
     `<p>Conta parcial: <b>${moeda(i.contaParcial)}</b></p>` +
@@ -251,7 +250,7 @@ async function transferir(alvo, app, i, recarregar) {
       const r = await app.chamar("POST", caminho, corpo);
       mostrarResultado(alvo, { metodo: "POST", caminho, corpo, r, titulo: `Transferência · internação ${i.numero}`,
         sucesso: c => `<p>${esc(i.paciente)}: leito <b>${esc(c.de)}</b> → <b>${esc(c.para)}</b>.</p>` });
-      if (r.status === 201) { app.toast(`${i.paciente} transferido para ${r.corpo.para}`); await recarregar(); }
+      if (deuCerto(r)) { app.toast(`${i.paciente} transferido para ${r.corpo.para}`); await recarregar(); }
       levarAte(alvo);
     });
   });
@@ -268,7 +267,7 @@ async function darAlta(botaoAlta, alvo, app, i, recarregar) {
     const caminho = `/api/hm/v1/internacoes/${encodeURIComponent(i.numero)}/alta`;
     const r = await app.chamar("POST", caminho);
     mostrarResultado(alvo, { metodo: "POST", caminho, r, titulo: `Alta · ${i.paciente}`, sucesso: contaHTML });
-    if (r.status === 201) { app.toast(`Alta registrada: título ${r.corpo.titulo}`); await recarregar(); }
+    if (deuCerto(r)) { app.toast(`Alta registrada: título ${r.corpo.titulo}`); await recarregar(); }
     levarAte(alvo);
   });
 }

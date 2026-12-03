@@ -314,7 +314,8 @@ test("perfis: so academico grava ensino e pesquisa; financeiro le projetos e ger
   assert.equal(chamar("POST", `${API}/alunos`, { nome: "Teste Perfil Errado", curso: "ENF" }, { papel: "assistencial", filial: "04" }).status, 403);
   assert.equal(chamar("POST", `${API}/estagios`, novoEstagio(ra), { papel: "financeiro" }).status, 403);
   assert.equal(chamar("POST", `${API}/estagios/000001/avaliacao`, { nota: 8 }, { papel: "assistencial" }).status, 403);
-  assert.equal(chamar("GET", `${API}/projetos`, undefined, { papel: "farmacia" }).status, 403);
+  assert.equal(chamar("GET", `${API}/projetos`, undefined, { papel: "suprimentos" }).status, 403);
+  assert.equal(chamar("GET", `${API}/projetos`, undefined, { papel: "farmacia" }).status, 200); // requisicao avulsa da 04 escolhe o projeto
   assert.equal(chamar("GET", `${API}/projetos`, undefined, { papel: "financeiro" }).status, 200);
   assert.equal(chamar("POST", `${API}/projetos/PRJ001/situacao`, { status: "suspenso" }, { papel: "financeiro" }).status, 403);
   assert.equal(chamar("POST", `${API}/mensalidades/gerar`, { competencia: HOJE.slice(0, 7) }, { papel: "suprimentos", filial: "04" }).status, 403);

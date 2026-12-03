@@ -4,7 +4,7 @@
  * Fontes ADVPL equivalentes: HMESTAPI (saldo/requisições/alertas), U_HMRQKIT, U_HMLOTES, HMEST004.
  */
 import { esc, br, num, moeda, chip, kpis, tabela, barras, cartao, campo, selecao, area, botao, lerFormulario, vazio } from "../ui.js";
-import { montarAbas, opcoesProdutos, opcoesCC, opcoesFiliais, blocoItens, ligarItens, lerItens, comBotao, mostrarResultado, tabelaItens, carregar, nomeCC } from "./comum.js";
+import { montarAbas, opcoesProdutos, opcoesCC, opcoesFiliais, blocoItens, ligarItens, lerItens, comBotao, mostrarResultado, tabelaItens, carregar, nomeCC, deuCerto } from "./comum.js";
 
 const ABAS = [
   { id: "saldo", rotulo: "Saldo" },
@@ -98,11 +98,13 @@ async function kit(el, app) {
     const r = await app.chamar("POST", "/api/hm/v1/requisicoes", corpo);
     mostrarResultado(alvo, { metodo: "POST", caminho: "/api/hm/v1/requisicoes", corpo, r, titulo: r.corpo.numero ? `Requisição ${r.corpo.numero}` : "Gravado",
       sucesso: c => `<p class="mut">Documento ${esc(c.documento)}</p>${tabelaItens(c.itens)}` });
-    if (r.status === 201) app.toast(`Requisição ${r.corpo.numero} gravada`);
+    if (deuCerto(r)) app.toast(`Requisição ${r.corpo.numero} gravada`);
     if (r.status === 409) {
       alvo.querySelector(".card").insertAdjacentHTML("beforeend", `<div class="acoes">${botao("Requisitar mesmo assim (complementar)", { acao: "comp", classe: "sec" })}</div>`);
-      alvo.querySelector("[data-acao=comp]").addEventListener("click", async () => {
-        if (await app.confirmar("Gravar uma requisição COMPLEMENTAR do mesmo kit para esta cirurgia?\nUse só quando o primeiro kit não bastou.", { ok: "Gravar complementar" })) enviar(true);
+      const bComp = alvo.querySelector("[data-acao=comp]");
+      bComp.addEventListener("click", async () => {
+        // comBotao: o botão fica desligado enquanto grava (dois cliques = duas requisições complementares)
+        if (await app.confirmar("Gravar uma requisição COMPLEMENTAR do mesmo kit para esta cirurgia?\nUse só quando o primeiro kit não bastou.", { ok: "Gravar complementar" })) await comBotao(bComp, () => enviar(true));
       });
     }
   };
@@ -135,7 +137,7 @@ async function avulsa(el, app) {
       if (v.projeto) corpo.projeto = v.projeto;
       const r = await app.chamar("POST", "/api/hm/v1/requisicoes-avulsas", corpo);
       mostrarResultado(alvo, { metodo: "POST", caminho: "/api/hm/v1/requisicoes-avulsas", corpo, r, titulo: `Documento ${r.corpo.documento || ""}`, sucesso: c => tabelaItens(c.itens) });
-      if (r.status === 201) app.toast(`Requisição ${r.corpo.documento} gravada`);
+      if (deuCerto(r)) app.toast(`Requisição ${r.corpo.documento} gravada`);
     });
   });
 }
@@ -156,7 +158,7 @@ async function transferencia(el, app) {
       const corpo = { destino: f.destino.value, itens: lerItens(f) };
       const r = await app.chamar("POST", "/api/hm/v1/transferencias", corpo);
       mostrarResultado(alvo, { metodo: "POST", caminho: "/api/hm/v1/transferencias", corpo, r, titulo: `Transferência ${r.corpo.documento || ""}`, sucesso: c => tabelaItens(c.itens) });
-      if (r.status === 201) app.toast(`Transferência ${r.corpo.documento} gravada`);
+      if (deuCerto(r)) app.toast(`Transferência ${r.corpo.documento} gravada`);
     });
   });
 }

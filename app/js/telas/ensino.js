@@ -4,7 +4,7 @@
  * Rotas: /cursos, /alunos, /alunos/:ra/situacao, /estagios, /estagios/:numero/avaliacao, /mensalidades (domínio acadêmico).
  */
 import { esc, br, num, moeda, chip, kpis, tabela, cartao, campo, selecao, botao, lerFormulario, vazio, empilhadas } from "../ui.js";
-import { montarAbas, comBotao, mostrarResultado, carregar, opcoesCC, opcoesFiliais } from "./comum.js";
+import { montarAbas, comBotao, mostrarResultado, carregar, opcoesCC, opcoesFiliais, deuCerto } from "./comum.js";
 import { somaDias } from "../nucleo/datas.js";
 
 const API = "/api/hm/v1";
@@ -94,7 +94,7 @@ async function alunos(el, app) {
         mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/alunos`, corpo, r, titulo: r.corpo.ra ? `Matrícula RA ${r.corpo.ra}` : "Gravado",
           sucesso: c => `<p class="mut">${esc(c.aluno.nome)} · ${esc(c.aluno.nomeCurso)}, ${num(c.aluno.periodo)}º período` +
             `${c.aluno.tipoCurso === "residencia" ? "" : ` · mensalidade ${moeda(c.aluno.mensalidade)}`}</p>` });
-        if (r.status === 201) { app.toast(`Aluno matriculado: RA ${r.corpo.ra}`); f.reset(); consultar(); }
+        if (deuCerto(r)) { app.toast(`Aluno matriculado: RA ${r.corpo.ra}`); f.reset(); consultar(); }
       });
     });
     listaEl.addEventListener("click", async e => {
@@ -109,7 +109,7 @@ async function alunos(el, app) {
         const caminho = `${API}/alunos/${encodeURIComponent(ra)}/situacao`, corpo = { situacao: sit };
         const r = await app.chamar("POST", caminho, corpo);
         mostrarResultado(alvo, { metodo: "POST", caminho, corpo, r, titulo: `RA ${ra}: ${SITUACAO[sit][0]}`, tituloErro: "Não mudou" });
-        if (r.status === 200) { app.toast(`RA ${ra}: ${SITUACAO[sit][0]}`); consultar(); }
+        if (deuCerto(r)) { app.toast(`RA ${ra}: ${SITUACAO[sit][0]}`); consultar(); }
       });
     });
   }
@@ -203,7 +203,7 @@ async function estagios(el, app) {
         const caminho = `${API}/estagios/${encodeURIComponent(numero)}/avaliacao`, corpo = { nota: v.nota === "" ? null : v.nota };
         const r = await app.chamar("POST", caminho, corpo);
         mostrarResultado(alvo, { metodo: "POST", caminho, corpo, r, titulo: `Estágio ${numero}`, tituloErro: "Nota não gravada" });
-        if (r.status === 200) { app.toast(`Nota do estágio ${numero} gravada`); consultar(); }
+        if (deuCerto(r)) { app.toast(`Nota do estágio ${numero} gravada`); consultar(); }
       });
     });
   });
@@ -221,7 +221,7 @@ async function estagios(el, app) {
         const r = await app.chamar("POST", `${API}/estagios`, corpo);
         mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/estagios`, corpo, r, titulo: r.corpo.numero ? `Estágio ${r.corpo.numero}` : "Gravado",
           sucesso: c => `<p class="mut">${esc(c.estagio.nomeAluno)} · ${esc(c.estagio.sigla)} ${esc(c.estagio.descricaoSetor)} · ${br(c.estagio.inicio)} a ${br(c.estagio.fim)} · ${esc(STATUS[c.estagio.status][0])}</p>` });
-        if (r.status === 201) { app.toast(`Estágio ${r.corpo.numero} agendado`); consultar(); }
+        if (deuCerto(r)) { app.toast(`Estágio ${r.corpo.numero} agendado`); consultar(); }
       });
     });
   }
@@ -308,7 +308,7 @@ async function mensalidades(el, app) {
         tituloErro: "Não gerou",
         sucesso: c => `<p class="mut">${num(c.quantidade)} título(s) a receber, total ${moeda(c.total)}, vencimento ${br(c.vencimento)}` +
           `${c.isentos.length ? ` · ${num(c.isentos.length)} com bolsa integral (sem título)` : ""}. Os títulos aparecem no Financeiro da unidade 04.</p>` });
-      if (r.status === 201) { app.toast(`${r.corpo.quantidade} mensalidade(s) gerada(s)`); consultar(); }
+      if (deuCerto(r)) { app.toast(`${r.corpo.quantidade} mensalidade(s) gerada(s)`); consultar(); }
     });
   });
   await consultar();

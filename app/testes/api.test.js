@@ -79,3 +79,18 @@ test("CORS: preflight responde 204 com os headers do contrato", async () => {
   assert.equal(r.status, 204);
   assert.match(r.headers.get("access-control-allow-headers"), /tenantId/);
 });
+
+test("pedido mal formado nao vira 500: %XX invalido e alvo que nao eh URL = 400", async () => {
+  assert.equal((await pedir("GET", "/api/hm/v1/pacientes/%E0%A4%A")).status, 400);
+  assert.equal((await pedir("GET", "/api/hm/v1/painel", { headers: { tenantId: "01,__proto__" } })).status, 400);
+  const net = await import("node:net");
+  const { port } = servidor.address();
+  const linha = await new Promise((ok, falha) => {
+    const c = net.connect(port, "127.0.0.1", () => c.write("GET //[ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"));
+    let d = "";
+    c.on("data", x => { d += x; });
+    c.on("end", () => ok(d.split("\r\n")[0]));
+    c.on("error", falha);
+  });
+  assert.match(linha, /^HTTP\/1\.1 400 /);
+});

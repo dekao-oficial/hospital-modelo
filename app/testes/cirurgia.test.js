@@ -98,7 +98,7 @@ test("POST /cirurgias: agenda (201), valida (400/422), sala ocupada (409) e perf
   for (const extra of regras) assert.equal(chamar("POST", `${API}/cirurgias`, { ...corpo, hora: "17:00", ...extra }).status, 422, JSON.stringify(extra));
   assert.equal(chamar("POST", `${API}/cirurgias`, { ...corpo, sala: "CE-1" }, { filial: "04" }).status, 422); // faculdade
   // Cancelada libera o horario
-  assert.equal(chamar("POST", `${API}/cirurgias/${r.corpo.numero}/cancelar`, { motivo: "Teste" }, ASSIST).status, 201);
+  assert.equal(chamar("POST", `${API}/cirurgias/${r.corpo.numero}/cancelar`, { motivo: "Teste" }, ASSIST).status, 200);
   assert.equal(chamar("POST", `${API}/cirurgias`, corpo, ASSIST).status, 201);
 });
 
@@ -134,6 +134,32 @@ test("realizar: requisita o kit (ZZ3 + SD3 com paciente e CC do centro cirurgico
   assert.equal(chamar("POST", `${API}/cirurgias/${de02.numero}/realizar`).status, 404);
 });
 
+test("realizar com o kit ja requisitado pela tela de estoque: vincula a requisicao (200), nao baixa de novo e leva o consumo ao paciente", () => {
+  const { E, chamar } = sistema();
+  const c = agendadaHoje(chamar, "01");
+  const manual = chamar("POST", `${API}/requisicoes`, { kit: c.kit, quantidade: 1, cirurgia: c.numero, centroCusto: c.centroCusto }, ASSIST);
+  assert.equal(manual.status, 201, JSON.stringify(manual.corpo));
+  const antes = { sb2: JSON.stringify(E.sb2), sd3: E.sd3.length, zz3: E.zz3.length };
+  const r = chamar("POST", `${API}/cirurgias/${c.numero}/realizar`, undefined, ASSIST);
+  assert.equal(r.status, 200, JSON.stringify(r.corpo)); // nao criou registro: so vinculou
+  assert.equal(r.corpo.requisicao, manual.corpo.numero);
+  assert.ok(r.corpo.itens.length > 0 && r.corpo.itens.every(i => "lote" in i && "descricao" in i));
+  assert.deepEqual({ sb2: JSON.stringify(E.sb2), sd3: E.sd3.length, zz3: E.zz3.length }, antes);
+  assert.equal(E.zz3.find(z => z.numero === manual.corpo.numero).paciente, c.prontuario);
+  assert.ok(E.sd3.filter(l => l.doc === manual.corpo.documento).every(l => l.paciente === c.prontuario));
+  const depois = E.cirurgias.find(x => x.numero === c.numero);
+  assert.deepEqual([depois.status, depois.requisicao], ["realizada", manual.corpo.numero]);
+  assert.equal(chamar("POST", `${API}/cirurgias/${c.numero}/realizar`, undefined, ASSIST).status, 409);
+
+  // Requisicao manual feita para OUTRO paciente: 422 e nada muda
+  const c2 = agendadaHoje(chamar, "01");
+  const outro = E.pacientes.find(p => p.prontuario !== c2.prontuario).prontuario;
+  assert.equal(chamar("POST", `${API}/requisicoes`, { kit: c2.kit, quantidade: 1, cirurgia: c2.numero, centroCusto: c2.centroCusto, paciente: outro }, ASSIST).status, 201);
+  const r2 = chamar("POST", `${API}/cirurgias/${c2.numero}/realizar`, undefined, ASSIST);
+  assert.equal(r2.status, 422);
+  assert.equal(E.cirurgias.find(x => x.numero === c2.numero).status, "agendada");
+});
+
 test("realizar sem saldo de kit: 422 e nada muda (estoque, numeros, ZZ3, SD3, status)", () => {
   const { E, chamar } = sistema();
   const c = agendadaHoje(chamar, "03", false);
@@ -145,7 +171,7 @@ test("realizar sem saldo de kit: 422 e nada muda (estoque, numeros, ZZ3, SD3, st
   assert.equal(E.cirurgias.find(x => x.numero === c.numero).status, "agendada");
 });
 
-test("cancelar cirurgia: motivo obrigatorio (400), 201, 409 depois, e entra nos cancelamentos de 30 dias", () => {
+test("cancelar cirurgia: motivo obrigatorio (400), 200, 409 depois, e entra nos cancelamentos de 30 dias", () => {
   const { E, chamar } = sistema();
   const ind = () => chamar("GET", `${API}/painel`).corpo.indicadores.find(i => i.rotulo === "Cancelamentos (30 dias)").valor;
   const antes = ind();
@@ -154,7 +180,7 @@ test("cancelar cirurgia: motivo obrigatorio (400), 201, 409 depois, e entra nos 
   assert.equal(chamar("POST", `${API}/cirurgias/${c.numero}/cancelar`, { motivo: "  " }, ASSIST).status, 400);
   assert.equal(chamar("POST", `${API}/cirurgias/${c.numero}/cancelar`, { motivo: "x" }, FARMA).status, 403);
   const r = chamar("POST", `${API}/cirurgias/${c.numero}/cancelar`, { motivo: "Paciente desistiu" }, ASSIST);
-  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  assert.equal(r.status, 200, JSON.stringify(r.corpo)); // so muda a situacao
   const depois = E.cirurgias.find(x => x.numero === c.numero);
   assert.deepEqual([depois.status, depois.motivoCancelamento, depois.canceladaEm], ["cancelada", "Paciente desistiu", HOJE]);
   assert.equal(chamar("POST", `${API}/cirurgias/${c.numero}/cancelar`, { motivo: "de novo" }).status, 409);
@@ -246,7 +272,7 @@ test("dispensar: paciente que saiu (422), falta de saldo (422 sem rastro) e canc
   // Cancelada
   assert.equal(chamar("POST", `${API}/prescricoes/${b.numero}/cancelar`, { motivo: 5 }, ASSIST).status, 400);
   assert.equal(chamar("POST", `${API}/prescricoes/${b.numero}/cancelar`, { motivo: "Suspensa" }, FARMA).status, 403);
-  assert.equal(chamar("POST", `${API}/prescricoes/${b.numero}/cancelar`, { motivo: "Suspensa" }, ASSIST).status, 201);
+  assert.equal(chamar("POST", `${API}/prescricoes/${b.numero}/cancelar`, { motivo: "Suspensa" }, ASSIST).status, 200);
   assert.equal(chamar("POST", `${API}/prescricoes/${b.numero}/dispensar`, undefined, FARMA).status, 409);
 });
 
@@ -266,4 +292,17 @@ test("painel: kit sem saldo (critico), prescricoes pendentes (atencao), indicado
   const p04 = chamar("GET", `${API}/painel`, undefined, { filial: "04" }).corpo;
   assert.equal(p04.alertas.filter(a => a.dominio === "cirurgia").length, 0);
   assert.equal(p04.indicadores.filter(a => a.dominio === "cirurgia").length, 0);
+});
+
+test("kit e produto so valem se forem do cadastro: kit constructor = 422 (antes 500), produto toString = 422", () => {
+  const { E, chamar } = sistema();
+  const antes = JSON.stringify(E);
+  const r = chamar("POST", `${API}/cirurgias`, corpoAgenda(E, { kit: "constructor" }), ASSIST);
+  assert.equal(r.status, 422, JSON.stringify(r.corpo));
+  assert.match(r.corpo.erro, /Kit constructor nao encontrado/);
+  const int = internado(E, "01");
+  const p = chamar("POST", `${API}/prescricoes`, { prontuario: int.prontuario, itens: [{ produto: "toString", quantidade: 1, posologia: "1x" }] }, ASSIST);
+  assert.equal(p.status, 422);
+  assert.match(p.corpo.erro, /Produto toString nao encontrado/);
+  assert.equal(JSON.stringify(E), antes);
 });

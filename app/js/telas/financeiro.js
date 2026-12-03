@@ -4,7 +4,7 @@
  * Fontes ADVPL equivalentes: FINA040/FINA070 (receber e baixar), FINA050/FINA080 (pagar e baixar), FINC020 (fluxo).
  */
 import { esc, br, moeda, chip, kpis, tabela, barras, cartao, campo, selecao, botao, lerFormulario } from "../ui.js";
-import { montarAbas, carregar, mostrarResultado, comBotao } from "./comum.js";
+import { montarAbas, carregar, mostrarResultado, comBotao, deuCerto } from "./comum.js";
 
 const ABAS = [
   { id: "receber", rotulo: "A receber" },
@@ -109,7 +109,7 @@ function formularioBaixa(res, app, cfg, t, recarregar) {
         sucesso: c => `<p>${c.status === "baixado" ? chip("quitado", "ok") : chip("baixa parcial", "info")} Saldo agora: <b>${moeda(c.saldo)}</b></p>` +
           `<p class="mut">Baixa ${esc(c.baixa.sequencia)} em ${br(c.baixa.data)}: valor ${moeda(c.baixa.valor)}` +
           `${c.baixa.juros ? `, juros ${moeda(c.baixa.juros)}` : ""}${c.baixa.desconto ? `, desconto ${moeda(c.baixa.desconto)}` : ""}; abateu ${moeda(c.baixa.abatimento)} do saldo.</p>` });
-      if (r.status === 201) {
+      if (deuCerto(r)) {
         app.toast(`${cfg.movimento} do título ${t.numero} gravado`);
         await recarregar();
       }

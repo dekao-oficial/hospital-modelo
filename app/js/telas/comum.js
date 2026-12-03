@@ -3,6 +3,14 @@
  * envio de formulário e caixa de resultado. Tela nova = estas peças + ui.js.
  */
 import { esc, cabecalho, segmentos, selecao, campo, cartao, erroCaixa, detalhesChamada, tabela, num, br } from "../ui.js";
+import { TELAS } from "./registro.js";
+
+/** O perfil atual abre a tela deste link (#/tela/...)? Link para tela que o perfil não acessa vira texto. */
+export function podeAbrir(app, link) {
+  const id = (/^#\/([^/?#]+)/.exec(link || "") || [])[1];
+  const t = TELAS.find(x => x.id === id);
+  return !t || app.pode(t.papeis);
+}
 
 /**
  * Cabeçalho + abas da tela. abas: [{id, rotulo, papeis?, badge?}] (papeis = quem vê a aba).
@@ -77,6 +85,9 @@ export function lerItens(form) {
 }
 
 // ---------- Envio ----------
+/** A gravação deu certo? Qualquer 2xx: criar devolve 201, mudar situação pode devolver 200. */
+export const deuCerto = r => r.status >= 200 && r.status < 300;
+
 /** Desliga o botão enquanto a chamada roda (evita clique duplo = gravação duplicada) */
 export async function comBotao(botao, fn) {
   const texto = botao.textContent;
@@ -91,7 +102,7 @@ export async function comBotao(botao, fn) {
  */
 export function mostrarResultado(alvo, { metodo, caminho, corpo, r, titulo = "Gravado", sucesso = () => "" , tituloErro = "Não gravou" }) {
   const det = detalhesChamada(metodo, caminho, corpo, r);
-  alvo.innerHTML = r.status >= 200 && r.status < 300
+  alvo.innerHTML = deuCerto(r)
     ? cartao(`<p>✓ ${esc((r.corpo && r.corpo.mensagem) || "Operação concluída.")}</p>${sucesso(r.corpo)}${det}`, { tom: "ok", titulo })
     : erroCaixa(`${tituloErro} (HTTP ${r.status || "sem resposta"})`, r, det);
   alvo.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -108,10 +119,18 @@ export const tabelaItens = (itens, legenda = "") => tabela({
   linhas: itens
 });
 
-/** Carrega e desenha: mostra "carregando", chama a API e entrega o corpo para desenhar (ou o erro) */
+/**
+ * Carrega e desenha: mostra "carregando", chama a API e entrega o corpo para desenhar (ou o erro).
+ * Se outra consulta no mesmo alvo começou depois desta (filtro trocado rápido), esta resposta é
+ * descartada e devolve null: a tela nunca mostra um resultado mais velho por cima de um mais novo.
+ */
+let seqCarga = 0;
 export async function carregar(alvo, app, caminho, desenhar, tituloErro = "Não foi possível carregar") {
+  const minha = String(++seqCarga);
+  alvo.dataset.carga = minha;
   alvo.innerHTML = `<p class="carregando" role="status">Carregando…</p>`;
   const r = await app.chamar("GET", caminho);
+  if (alvo.dataset.carga !== minha) return null;
   if (r.status !== 200) { alvo.innerHTML = erroCaixa(`${tituloErro} (HTTP ${r.status || "sem resposta"})`, r); return null; }
   desenhar(r.corpo);
   return r.corpo;

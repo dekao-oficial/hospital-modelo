@@ -5,7 +5,7 @@
  * Rotas: /projetos, /projetos/:codigo, /projetos/:codigo/situacao (domínio acadêmico) e /requisicoes-avulsas (estoque).
  */
 import { esc, br, num, moeda, chip, kpis, tabela, cartao, campo, selecao, botao, lerFormulario, vazio, barras, medidor } from "../ui.js";
-import { montarAbas, comBotao, mostrarResultado, carregar, opcoesCC } from "./comum.js";
+import { montarAbas, comBotao, mostrarResultado, carregar, opcoesCC, deuCerto } from "./comum.js";
 import { somaMeses } from "../nucleo/datas.js";
 
 const API = "/api/hm/v1";
@@ -58,7 +58,7 @@ function ligarSituacao(container, alvo, app, depois) {
       const caminho = `${API}/projetos/${encodeURIComponent(prj)}/situacao`, corpo = { status };
       const r = await app.chamar("POST", caminho, corpo);
       mostrarResultado(alvo, { metodo: "POST", caminho, corpo, r, titulo: `Projeto ${prj}: ${STATUS[status][0]}`, tituloErro: "Não mudou" });
-      if (r.status === 200) { app.toast(`Projeto ${prj}: ${STATUS[status][0]}`); depois(); }
+      if (deuCerto(r)) { app.toast(`Projeto ${prj}: ${STATUS[status][0]}`); depois(); }
     });
   });
 }
@@ -170,7 +170,7 @@ async function novo(el, app) {
       mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/projetos`, corpo, r, titulo: r.corpo.codigo ? `Projeto ${r.corpo.codigo}` : "Gravado",
         sucesso: c => `<p class="mut">${esc(c.projeto.titulo)} · verba ${moeda(c.projeto.orcamento)} · ${br(c.projeto.inicio)} a ${br(c.projeto.fim)}</p>` +
           `<div class="acoes"><a class="go" href="#/pesquisa/projeto/${encodeURIComponent(c.codigo)}">Ver projeto</a></div>` });
-      if (r.status === 201) { app.toast(`Projeto ${r.corpo.codigo} cadastrado`); f.reset(); }
+      if (deuCerto(r)) { app.toast(`Projeto ${r.corpo.codigo} cadastrado`); f.reset(); }
     });
   });
 }

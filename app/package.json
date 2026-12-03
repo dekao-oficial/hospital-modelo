@@ -8,7 +8,8 @@
     "start": "node api-simulada/server.js",
     "test": "node --test \"testes/*.test.js\"",
     "casca": "node ferramentas/lista-casca.js",
-    "icones": "node ferramentas/gera-icones.js"
+    "icones": "node ferramentas/gera-icones.js",
+    "rotas": "node ferramentas/catalogo-rotas.js"
   },
   "engines": {
     "node": ">=22"

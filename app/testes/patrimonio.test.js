@@ -151,10 +151,10 @@ test("manutencao: interna ou sem custo nao gera titulo; preventiva reagenda; val
   const [b1, b2] = E.sn1.filter(b => b.filial === "01" && b.situacao === "ativo");
   const qtdSE2 = E.se2.length;
   const m1 = chamar("POST", `${BENS}/${b1.codigo}/manutencoes`, { tipo: "preventiva", descricao: "Preventiva anual" }).corpo.numero;
-  assert.equal(chamar("POST", `${MANUT}/${m1}/concluir`, { custo: 300, externa: false }).status, 201);
+  assert.equal(chamar("POST", `${MANUT}/${m1}/concluir`, { custo: 300, externa: false }).status, 200); // sem titulo: 200
   assert.equal(b1.proximaPreventiva, somaMeses(HOJE, 6));
   const m2 = chamar("POST", `${BENS}/${b2.codigo}/manutencoes`, { tipo: "corretiva", descricao: "Garantia" }).corpo.numero;
-  assert.equal(chamar("POST", `${MANUT}/${m2}/concluir`, { custo: 0, externa: true, fornecedor: "000004" }).status, 201);
+  assert.equal(chamar("POST", `${MANUT}/${m2}/concluir`, { custo: 0, externa: true, fornecedor: "000004" }).status, 200);
   assert.equal(E.se2.length, qtdSE2, "sem título");
 
   const b3 = ativo(E);
@@ -187,7 +187,7 @@ test("transacao: conclusao recusada nao deixa rastro (ordem, bem, titulo e numer
   assert.equal(JSON.stringify({ manutencoes: E.manutencoes, sn1: E.sn1, se2: E.se2, seq: E.seq }), antes);
 });
 
-test("baixa do bem: 409 em manutencao, 201 congela a depreciacao, 409 se ja baixado; valor contabil cai", () => {
+test("baixa do bem: 409 em manutencao, 200 congela a depreciacao, 409 se ja baixado; valor contabil cai", () => {
   const { E, chamar } = sistema();
   const emManut = E.sn1.find(b => b.filial === "01" && b.situacao === "manutencao");
   const r409 = chamar("POST", `${BENS}/${emManut.codigo}/baixa`, { motivo: "Sucata" }, { papel: "financeiro" });
@@ -202,7 +202,7 @@ test("baixa do bem: 409 em manutencao, 201 congela a depreciacao, 409 se ja baix
   assert.equal(chamar("POST", `${BENS}/${codigo}/baixa`, {}).status, 400);
   const r = chamar("POST", `${BENS}/${codigo}/baixa`, { motivo: "Doação para instituição parceira (fictícia)" });
   const b = bem(E, codigo);
-  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  assert.equal(r.status, 200, JSON.stringify(r.corpo)); // baixa do bem so muda a situacao
   assert.equal(r.corpo.valorContabil, contabil);
   assert.equal(b.situacao, "baixado");
   assert.equal(b.baixa.data, HOJE);
@@ -230,4 +230,27 @@ test("alertas e indicadores do patrimonio; depreciacao entra no custo do setor",
   assert.ok(p01.some(a => /preventiva vencida/.test(a.texto)));
   const custos = chamar("GET", "/api/hm/v1/custos?agrupar=cc", undefined, { papel: "financeiro" }).corpo;
   assert.deepEqual(Object.fromEntries(custos.depreciacaoMensal.porCC.map(d => [d.chave, d.valor])), depreciacaoPorCC(E, "01", HOJE));
+});
+
+test("mesesCompletos: fim de mes fecha o mes, como o somaMeses (31/01 -> 28/02 = 1 mes)", () => {
+  assert.equal(somaMeses("2026-01-31", 1), "2026-02-28");
+  assert.equal(mesesCompletos("2026-01-31", "2026-02-28"), 1); // antes: 0
+  assert.equal(mesesCompletos("2026-01-31", "2026-02-27"), 0);
+  assert.equal(mesesCompletos("2024-01-31", "2024-02-29"), 1); // bissexto
+  assert.equal(mesesCompletos("2024-01-31", "2024-02-28"), 0);
+  assert.equal(mesesCompletos("2026-03-31", "2026-04-30"), 1);
+  assert.equal(mesesCompletos("2026-01-30", "2026-02-28"), 1);
+  assert.equal(mesesCompletos("2026-01-15", "2026-02-14"), 0); // meio do mes continua igual
+  const b = { valor: 1200, vidaUtilMeses: 12, aquisicao: "2026-01-31", situacao: "ativo" };
+  assert.equal(depreciacao(b, "2026-02-28").acumulada, 100);
+});
+
+test("fornecedor so vale se for do cadastro: constructor = 422 no bem e na conclusao da manutencao", () => {
+  const { E, chamar } = sistema();
+  assert.equal(chamar("POST", BENS, { ...novoBem, fornecedor: "constructor" }).status, 422);
+  const m = E.manutencoes.find(x => x.filial === "01" && x.status === "aberta");
+  const qtdSE2 = E.se2.length;
+  const r = chamar("POST", `${MANUT}/${m.numero}/concluir`, { custo: 100, externa: true, fornecedor: "__proto__" });
+  assert.equal(r.status, 422);
+  assert.equal(E.se2.length, qtdSE2);
 });

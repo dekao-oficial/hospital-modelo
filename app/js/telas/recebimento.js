@@ -4,7 +4,7 @@
  * parcial ou atendido e gera o título a pagar (SE2). Rotina Protheus equivalente: MATA103 (documento de entrada).
  */
 import { esc, br, num, moeda, chip, kpis, tabela, cartao, campo, selecao, botao, vazio } from "../ui.js";
-import { montarAbas, comBotao, mostrarResultado, tabelaItens, carregar } from "./comum.js";
+import { montarAbas, comBotao, mostrarResultado, tabelaItens, carregar, deuCerto } from "./comum.js";
 import { somaDias, isoValido } from "../nucleo/datas.js";
 
 const API = "/api/hm/v1";
@@ -65,7 +65,8 @@ function linhaNF(i, quantidade, extra, amanha) {
 }
 
 async function lancar(el, app, sub) {
-  const inicial = decodeURIComponent((sub || "").split("/")[1] || "");
+  let inicial = (sub || "").split("/")[1] || "";
+  try { inicial = decodeURIComponent(inicial); } catch { /* hash mal formado: abre sem pedido escolhido */ }
   const amanha = somaDias(app.hoje, 1);
   el.innerHTML = `<div id="c-nf"></div><div id="r-nf"></div>`;
   const cont = el.querySelector("#c-nf"), alvo = el.querySelector("#r-nf");
@@ -145,11 +146,11 @@ async function lancar(el, app, sub) {
                         emissao: campoF("nf-emissao").value, itens: lerLinhas() };
         const r = await app.chamar("POST", `${API}/notas-entrada`, corpo);
         mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/notas-entrada`, corpo, r,
-          titulo: r.status === 201 ? `NF ${r.corpo.numero}/${r.corpo.serie}` : "Gravado",
+          titulo: deuCerto(r) ? `NF ${r.corpo.numero}/${r.corpo.serie}` : "Gravado",
           sucesso: c => `<p>Pedido ${esc(c.pedido)}: ${c.statusPedido === "atendido" ? chip("todo recebido", "ok") : chip("entrega parcial: ainda falta material", "atencao")}</p>` +
             `<p>Título a pagar <b>${esc(c.titulo.numero)}</b> de ${moeda(c.titulo.valor)}, vencimento em <b>${br(c.titulo.vencimento)}</b>` +
             `${app.pode(["financeiro"]) ? ` · <a href="#/financeiro">ver no financeiro</a>` : ""}</p>` + tabelaItens(c.itens, "Entrada no estoque") });
-        if (r.status === 201) {
+        if (deuCerto(r)) {
           app.toast(`NF ${r.corpo.numero} gravada · título a pagar ${r.corpo.titulo.numero}`);
           await montar("");
         }

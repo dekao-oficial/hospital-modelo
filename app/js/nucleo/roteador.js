@@ -45,13 +45,16 @@ export function criarRoteador(dominios) {
     if (!daRota.length) return { status: 404, corpo: { erro: "Rota nao encontrada." } };
     const r = daRota.find(x => x.metodo === metodo);
     if (!r) return { status: 405, corpo: { erro: `Metodo ${metodo} nao permitido nesta rota.` } };
-    if (!PAPEIS[papel]) return { status: 403, corpo: { erro: `Perfil ${papel} nao existe.` } };
+    // Object.hasOwn: "constructor", "__proto__" e "toString" não são perfil nem unidade (vêm do header)
+    if (!Object.hasOwn(PAPEIS, papel)) return { status: 403, corpo: { erro: `Perfil ${papel} nao existe.` } };
     if (r.papeis && papel !== "gestor" && !r.papeis.includes(papel))
       return { status: 403, corpo: { erro: `O perfil ${PAPEIS[papel]} nao tem permissao para esta operacao.` } };
-    if (!E.filiais[filial]) return { status: 400, corpo: { erro: `Unidade ${filial} nao existe.` } };
+    if (!Object.hasOwn(E.filiais, filial)) return { status: 400, corpo: { erro: `Unidade ${filial} nao existe.` } };
 
     const achado = u.pathname.match(r.re);
-    const params = Object.fromEntries(r.nomes.map((n, i) => [n, decodeURIComponent(achado[i + 1])]));
+    let params;
+    try { params = Object.fromEntries(r.nomes.map((n, i) => [n, decodeURIComponent(achado[i + 1])])); }
+    catch { return { status: 400, corpo: { erro: "Parametro da rota mal formado (codificacao %XX invalida)." } }; }
     // dominios vai no ctx para o painel juntar alertas e indicadores de todos, sem importar um por um
     const ctx = { E, hoje, agora, filial, papel, params, corpo, query: Object.fromEntries(u.searchParams),
                   registro: "", catalogo, dominios };

@@ -11,7 +11,7 @@
  */
 import { ok, erro, proximo, arred, texto, ehObjeto, somar } from "../nucleo/util.js";
 import { somaDias, somaMeses, diasEntre, isoValido } from "../nucleo/datas.js";
-import { validaCC, descCC, criarTituloPagar } from "./cadastros.js";
+import { validaCC, descCC, criarTituloPagar, existe } from "./cadastros.js";
 
 export const id = "patrimonio";
 
@@ -33,10 +33,12 @@ const semAcento = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export const grupoCanonico = s => Object.keys(GRUPOS).find(g => semAcento(g) === semAcento(s)) || "";
 
 // ---------- Depreciação linear ----------
-// Meses completos entre duas datas (a depreciação entra mês a mês, a partir da aquisição)
+// Meses completos entre duas datas (a depreciação entra mês a mês, a partir da aquisição).
+// Fim de mês fecha o mês, como no somaMeses: de 31/01 a 28/02 já é 1 mês.
 export function mesesCompletos(de, ate) {
   const [a1, m1, d1] = de.split("-").map(Number), [a2, m2, d2] = ate.split("-").map(Number);
-  return Math.max(0, (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+  const fimDoMes = d2 === new Date(a2, m2, 0).getDate();
+  return Math.max(0, (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 && !fimDoMes ? 1 : 0));
 }
 
 export function depreciacao(b, hoje) {
@@ -266,7 +268,7 @@ export const rotas = [
       if (!(valor > 0) || !centavos(valor)) return erro(422, "Valor de aquisicao invalido (maior que zero, ate 2 casas).");
       const vida = corpo.vidaUtilMeses === undefined ? GRUPOS[grupo] : corpo.vidaUtilMeses;
       if (!Number.isInteger(vida) || vida < 1 || vida > 600) return erro(422, "Vida util invalida (meses inteiros, de 1 a 600).");
-      if (fornecedor && !E.fornecedores[fornecedor]) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
+      if (fornecedor && !existe(E.fornecedores, fornecedor)) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
       if (proximaPreventiva && !isoValido(proximaPreventiva)) return erro(422, "Data da proxima preventiva invalida (use AAAA-MM-DD).");
 
       const b = { filial, codigo: proximo(E, "SN1", 6), descricao, grupo, centroCusto: cc, aquisicao, valor, vidaUtilMeses: vida,
@@ -331,7 +333,7 @@ export const rotas = [
       const custo = corpo.custo, externa = !!corpo.externa, fornecedor = externa ? texto(corpo.fornecedor) : "";
       if (custo < 0 || !centavos(custo)) return erro(422, "Custo invalido (zero ou mais, ate 2 casas).");
       if (externa && !fornecedor) return erro(422, "Manutencao externa: informe o fornecedor que fez o servico.");
-      if (fornecedor && !E.fornecedores[fornecedor]) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
+      if (fornecedor && !existe(E.fornecedores, fornecedor)) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
       const b = E.sn1.find(x => x.filial === filial && x.codigo === m.bem);
 
       // Tudo conferido: grava (ordem + bem + título). Se algo falhar daqui em diante, o roteador desfaz.
@@ -345,7 +347,7 @@ export const rotas = [
         numero: m.numero, bem: b.codigo, situacaoBem: b.situacao, proximaPreventiva: b.proximaPreventiva,
         titulo: t ? { numero: t.numero, fornecedor: t.fornecedor, valor: t.valor, vencimento: t.vencimento } : null,
         mensagem: t ? "Manutencao concluida. Titulo a pagar gerado." : "Manutencao concluida."
-      }, 201);
+      }, t ? 201 : 200); // 201 so quando nasce o titulo a pagar
     }
   },
   {
@@ -369,7 +371,7 @@ export const rotas = [
       b.situacao = "baixado";
       b.baixa = { data: hoje, motivo, valorContabil: contabil };
       ctx.registro = `Baixa do bem ${b.codigo} (valor contabil ${contabil})`;
-      return ok({ codigo: b.codigo, valorContabil: contabil, mensagem: "Bem baixado do ativo fixo.", bem: visaoBem(E, b, hoje) }, 201);
+      return ok({ codigo: b.codigo, valorContabil: contabil, mensagem: "Bem baixado do ativo fixo.", bem: visaoBem(E, b, hoje) });
     }
   }
 ];

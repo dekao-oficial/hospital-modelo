@@ -4,7 +4,7 @@
  * Fontes ADVPL equivalentes: ATFA010/ATFA012 (cadastro SN1/SN3), ATFA050 (cálculo da depreciação), ATFA030 (baixa).
  */
 import { esc, br, num, moeda, chip, kpis, tabela, cartao, campo, area, selecao, botao, lerFormulario, vazio } from "../ui.js";
-import { montarAbas, carregar, mostrarResultado, comBotao, opcoesCC, opcoesFornecedores } from "./comum.js";
+import { montarAbas, carregar, mostrarResultado, comBotao, opcoesCC, opcoesFornecedores, deuCerto, podeAbrir as abreTela } from "./comum.js";
 
 const ABRE = ["assistencial", "suprimentos", "financeiro"];   // abrir ordem de manutenção
 const CONCLUI = ["suprimentos", "financeiro"];                  // concluir ordem
@@ -66,7 +66,7 @@ async function bens(el, app) {
         { rotulo: "Valor de aquisição", valor: t.valor, formato: "moeda", detalhe: `${num(t.quantidade)} bem(ns) em uso ou em manutenção` },
         { rotulo: "Depreciação acumulada", valor: t.acumulada, formato: "moeda" },
         { rotulo: "Valor contábil", valor: t.contabil, formato: "moeda", detalhe: "aquisição − depreciação" },
-        { rotulo: "Depreciação do mês", valor: t.depreciacaoMensal, formato: "moeda", link: "#/custos/setor", detalhe: "entra no custo do setor" }
+        { rotulo: "Depreciação do mês", valor: t.depreciacaoMensal, formato: "moeda", link: abreTela(app, "#/custos") ? "#/custos/setor" : undefined, detalhe: "entra no custo do setor" }
       ]) + cartao(tabela({
         vazio: "Nenhum bem com esse filtro.",
         legenda: "Depreciação linear: valor ÷ vida útil, mês a mês, até zerar o valor contábil",
@@ -117,7 +117,7 @@ function formularioBaixa(res, app, b, recarregar) {
       const r = await app.chamar("POST", caminho, corpo);
       mostrarResultado(res, { metodo: "POST", caminho, corpo, r, titulo: `Bem ${b.codigo}`,
         sucesso: c => `<p class="mut">Valor contábil na baixa: <b>${moeda(c.valorContabil)}</b></p>` });
-      if (r.status === 201) { app.toast(`Bem ${b.codigo} baixado`); await recarregar(); }
+      if (deuCerto(r)) { app.toast(`Bem ${b.codigo} baixado`); await recarregar(); }
     });
   });
   res.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -195,7 +195,7 @@ function formularioConcluir(res, app, m, recarregar) {
         sucesso: c => `<p class="mut">Bem ${esc(c.bem)} de volta em uso.${c.proximaPreventiva ? ` Próxima preventiva: ${br(c.proximaPreventiva)}.` : ""}</p>` +
           (c.titulo ? `<p>Título a pagar <b>${esc(c.titulo.numero)}</b>: ${moeda(c.titulo.valor)}, vence em ${br(c.titulo.vencimento)}.` +
             (app.pode(FINANCEIRO) ? ` <a href="#/financeiro/pagar">Ver no financeiro</a>` : "") + `</p>` : "") });
-      if (r.status === 201) { app.toast(`OS ${m.numero} concluída`); await recarregar(); }
+      if (deuCerto(r)) { app.toast(`OS ${m.numero} concluída`); await recarregar(); }
     });
   });
   res.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -226,7 +226,7 @@ async function abrir(el, app, codigo) {
         mostrarResultado(res, { metodo: "POST", caminho, corpo, r, titulo: r.corpo.numero ? `OS ${r.corpo.numero}` : "Ordem",
           sucesso: c => `<p class="mut">${esc(c.manutencao.descricaoBem)} (plaqueta ${esc(c.manutencao.bem)}) agora está em manutenção.</p>` +
             `<p><a href="#/patrimonio/manutencao">Ver ordens abertas</a></p>` });
-        if (r.status === 201) {
+        if (deuCerto(r)) {
           app.toast(`OS ${r.corpo.numero} aberta`);
           f.querySelector(`option[value="${CSS.escape(v.bem)}"]`)?.remove(); // o bem saiu de "em uso"
           f.reset();
@@ -269,7 +269,7 @@ async function novo(el, app) {
           return `<p class="mut">${esc(c.bem.descricao)} · ${esc(c.bem.descricaoCC)} · vida útil ${num(c.bem.vidaUtilMeses)} meses (${num(d.taxaAnual)}% ao ano)</p>` +
             `<p>Depreciação de <b>${moeda(d.mensal)}</b> por mês. Hoje: acumulada ${moeda(d.acumulada)} (${d.meses} mês(es)), valor contábil <b>${moeda(d.contabil)}</b>.</p>`;
         } });
-      if (r.status === 201) { app.toast(`Bem ${r.corpo.codigo} cadastrado`); f.reset(); }
+      if (deuCerto(r)) { app.toast(`Bem ${r.corpo.codigo} cadastrado`); f.reset(); }
     });
   });
 }

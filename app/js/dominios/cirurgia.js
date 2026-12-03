@@ -13,8 +13,8 @@
  */
 import { ok, erro, proximo, texto, ehObjeto, diasDaQuery, arred } from "../nucleo/util.js";
 import { somaDias, isoValido, idade } from "../nucleo/datas.js";
-import { descCC, validaCC } from "./cadastros.js";
-import { disponivel, planejarItens, gravarSaida, novoDoc, requisitarKit, TM_DISPENSACAO } from "./estoque.js";
+import { descCC, validaCC, existe } from "./cadastros.js";
+import { disponivel, planejarItens, gravarSaida, novoDoc, requisitarKit, descricaoItem, TM_DISPENSACAO } from "./estoque.js";
 import { paciente as buscarPaciente, internacaoAtiva } from "./assistencial.js";
 
 export const id = "cirurgia";
@@ -354,7 +354,7 @@ export const rotas = [
       if (!pac) return erro(422, `Paciente ${v.prontuario} nao encontrado.`);
       const s = sala(filial, v.sala);
       if (!s) return erro(422, `Sala ${v.sala} nao existe nesta unidade (salas: ${SALAS[filial].map(x => x[0]).join(", ")}).`);
-      const k = E.kits[v.kit];
+      const k = existe(E.kits, v.kit) && E.kits[v.kit];
       if (!k) return erro(422, `Kit ${v.kit} nao encontrado.`);
       if (k.bloq) return erro(422, `Kit ${v.kit} esta bloqueado.`);
       if (v.procedimento.length > TAM_PROCEDIMENTO) return erro(422, `O procedimento passa de ${TAM_PROCEDIMENTO} caracteres.`);
@@ -389,6 +389,22 @@ export const rotas = [
       if (!c) return erro(404, `Cirurgia ${params.numero} nao encontrada nesta unidade.`);
       if (c.status !== "agendada") return erro(409, `Cirurgia ${c.numero} esta ${c.status}: so cirurgia agendada pode ser realizada.`);
       if (c.data > hoje) return erro(422, `Cirurgia ${c.numero} esta agendada para ${c.data}: so pode ser realizada no dia.`);
+      // O kit já foi requisitado antes (pela tela de estoque, com o número desta cirurgia): não baixa de novo.
+      // Só vincula a requisição existente (ZZ3, índice filial + cirurgia) e leva o consumo para a conta do paciente.
+      const anterior = E.zz3.find(z => z.filial === filial && z.cirurgia === c.numero && z.kit === c.kit);
+      if (anterior) {
+        if (anterior.paciente && anterior.paciente !== c.prontuario)
+          return erro(422, `A requisicao ${anterior.numero} desta cirurgia foi feita para outro paciente (${anterior.paciente}).`);
+        anterior.paciente = c.prontuario;
+        const linhas = E.sd3.filter(l => l.filial === filial && l.doc === anterior.documento);
+        for (const l of linhas) l.paciente = c.prontuario;
+        c.status = "realizada";
+        c.requisicao = anterior.numero;
+        ctx.registro = `Cirurgia ${c.numero} realizada; kit ja requisitado antes (requisicao ${anterior.numero})`;
+        return ok({ numero: c.numero, requisicao: anterior.numero, documento: anterior.documento, centroCusto: anterior.centroCusto,
+                    mensagem: `Cirurgia realizada. O kit ja tinha sido requisitado (requisicao ${anterior.numero}): nada saiu do estoque de novo.`,
+                    itens: linhas.map(l => descricaoItem(E, l)) });
+      }
       // A requisição confere kit, centro de custo, paciente e saldo ANTES de gravar; se recusar, devolve a resposta dela
       const r = requisitarKit(E, filial, { kit: c.kit, quantidade: 1, cirurgia: c.numero, centroCusto: c.centroCusto, paciente: c.prontuario }, hoje);
       if (r.status !== 201) return r;
@@ -414,7 +430,7 @@ export const rotas = [
       if (motivo.length > TAM_TEXTO) return erro(422, `O motivo passa de ${TAM_TEXTO} caracteres.`);
       Object.assign(c, { status: "cancelada", motivoCancelamento: motivo, canceladaEm: hoje });
       ctx.registro = `Cirurgia ${c.numero} cancelada: ${semAcento(motivo)}`;
-      return ok({ numero: c.numero, mensagem: "Cirurgia cancelada.", cirurgia: visaoCirurgia(E, filial, c, hoje) }, 201);
+      return ok({ numero: c.numero, mensagem: "Cirurgia cancelada.", cirurgia: visaoCirurgia(E, filial, c, hoje) });
     }
   },
   {
@@ -471,7 +487,7 @@ export const rotas = [
       if (!int) return erro(422, `Paciente ${prontuario} nao esta internado nesta unidade.`);
       const itens = [];
       for (const it of corpo.itens) {
-        const produto = it.produto.trim(), p = E.produtos[produto];
+        const produto = it.produto.trim(), p = existe(E.produtos, produto) && E.produtos[produto];
         if (!p) return erro(422, `Produto ${produto} nao encontrado.`);
         if (p.tipo !== "ME") return erro(422, `${produto} nao eh medicamento: material sai pela requisicao do setor.`);
         if (!(it.quantidade > 0) || arred(it.quantidade, 2) !== it.quantidade || it.quantidade > 999)
@@ -538,7 +554,7 @@ export const rotas = [
       if (motivo.length > TAM_TEXTO) return erro(422, `O motivo passa de ${TAM_TEXTO} caracteres.`);
       Object.assign(p, { status: "cancelada", motivoCancelamento: motivo });
       ctx.registro = `Prescricao ${p.numero} cancelada${motivo ? ": " + semAcento(motivo) : ""}`;
-      return ok({ numero: p.numero, mensagem: "Prescricao cancelada." }, 201);
+      return ok({ numero: p.numero, mensagem: "Prescricao cancelada." });
     }
   }
 ];

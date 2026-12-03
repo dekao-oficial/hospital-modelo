@@ -87,3 +87,21 @@ test("datas: soma de dias e meses, diferenca, validacao, idade", () => {
   assert.equal(idade("2000-12-04", "2026-12-03"), 25);
   assert.equal(idade("2000-12-03", "2026-12-03"), 26);
 });
+
+test("perfil e unidade so valem se forem do cadastro: constructor, __proto__ e toString nao passam", () => {
+  const { chamar } = sistema();
+  for (const filial of ["constructor", "__proto__", "toString"])
+    assert.equal(chamar("GET", "/api/hm/v1/painel", undefined, { filial }).status, 400, filial);
+  for (const papel of ["constructor", "__proto__", "hasOwnProperty"])
+    assert.equal(chamar("GET", "/api/hm/v1/painel", undefined, { papel }).status, 403, papel);
+});
+
+test("parametro de rota com %XX invalido = 400 (antes estourava URIError fora da transacao)", () => {
+  const { E, chamar } = sistema();
+  const antes = JSON.stringify(E);
+  const g = chamar("GET", "/api/hm/v1/pacientes/%E0%A4%A");
+  assert.equal(g.status, 400);
+  assert.match(g.corpo.erro, /^[\x20-\x7e]*$/);
+  assert.equal(chamar("POST", "/api/hm/v1/internacoes/%ZZ/alta").status, 400);
+  assert.equal(JSON.stringify(E), antes);
+});

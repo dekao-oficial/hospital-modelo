@@ -3,7 +3,7 @@
  * o catálogo da API (a própria API se documenta) e o reinício da demonstração.
  */
 import { esc, cabecalho, cartao, tabela, campo, botao } from "../ui.js";
-import { carregar } from "./comum.js";
+import { carregar, deuCerto } from "./comum.js";
 
 const PAPEL = { todos: "todos", gestor: "Gestão", assistencial: "Assistencial", farmacia: "Farmácia", suprimentos: "Suprimentos", financeiro: "Financeiro", academico: "Acadêmico" };
 
@@ -30,13 +30,16 @@ export async function render(el, app) {
   const f = el.querySelector("#f-con");
   f.addEventListener("submit", async e => {
     e.preventDefault();
-    await app.definirConexao({ modo: f.modo.value, base: f.base.value.trim() });
-    app.toast(f.modo.value === "api" ? "Conectado à API" : "Modo demonstração");
+    const modo = f.modo.value;
+    await app.definirConexao({ modo, base: f.base.value.trim() });
+    // definirConexao recarrega os cadastros: sem eles, a API não respondeu (a tela já mostra o erro)
+    if (!app.cad) app.toast("A API não respondeu. Confira o endereço.", "critico");
+    else app.toast(modo === "api" ? "Conectado à API" : "Modo demonstração");
   });
   f.querySelector("[data-acao=reiniciar]").addEventListener("click", async () => {
     if (!await app.confirmar("Voltar todos os dados ao início?\nRequisições, internações, pedidos e lançamentos feitos aqui serão apagados.", { ok: "Reiniciar", perigo: true })) return;
     const r = await app.reiniciarDemo();
-    if (r.status === 200) { await app.recarregarCadastros(); app.toast("Dados reiniciados"); app.navegar("#/painel"); }
+    if (deuCerto(r)) { await app.recarregarCadastros(); app.toast("Dados reiniciados"); app.navegar("#/painel"); }
     else app.toast((r.corpo && r.corpo.erro) || "Não foi possível reiniciar", "critico");
   });
 

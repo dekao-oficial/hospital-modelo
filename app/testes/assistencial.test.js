@@ -127,10 +127,10 @@ test("POST /leitos/:codigo/situacao: libera e bloqueia; nao mexe em ocupado nem 
   const { E, chamar } = sistema();
   const hig = E.leitos.find(l => l.filial === "01" && l.situacao === "higienizacao");
   const r = chamar("POST", `${API}/leitos/${hig.codigo}/situacao`, { situacao: "livre" }, ass);
-  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  assert.equal(r.status, 200, JSON.stringify(r.corpo)); // so muda a situacao: 200 (201 e quando nasce registro novo)
   assert.equal(hig.situacao, "livre");
   assert.equal(r.corpo.de, "higienizacao");
-  assert.equal(chamar("POST", `${API}/leitos/${hig.codigo.toLowerCase()}/situacao`, { situacao: "BLOQUEADO" }, ass).status, 201);
+  assert.equal(chamar("POST", `${API}/leitos/${hig.codigo.toLowerCase()}/situacao`, { situacao: "BLOQUEADO" }, ass).status, 200);
   assert.equal(hig.situacao, "bloqueado");
 
   const antes = JSON.stringify(E);
@@ -204,7 +204,7 @@ test("transferencia: mesma unidade, leito antigo vai para higienizacao, diaria p
   assert.equal(JSON.stringify(E), antes);
 
   const r = chamar("POST", `${API}/internacoes/${int.numero}/transferencia`, { leito: destino.codigo }, ass);
-  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  assert.equal(r.status, 200, JSON.stringify(r.corpo)); // troca de leito: nenhum registro novo
   // O roteador desfez as recusas acima trocando as colecoes por copias: busca de novo
   const leitoAgora = cod => E.leitos.find(l => l.filial === "01" && l.codigo === cod);
   const intAgora = E.internacoes.find(i => i.numero === int.numero);
@@ -359,5 +359,15 @@ test("rotas do modulo: papeis declarados e descricao sem acento", () => {
     assert.match(r.descricao, ASCII, r.descricao);
     assert.ok(!r.papeis.includes("todos"), `${r.metodo} ${r.caminho} sem papeis`);
     if (r.metodo === "POST") assert.deepEqual(r.papeis, ["assistencial"], `${r.caminho}`);
+  }
+});
+
+test("semente: nenhum paciente com duas palavras iguais seguidas no nome (sobrenome repetido)", () => {
+  for (const dia of [HOJE, somaDias(HOJE, 1), somaDias(HOJE, 40)]) {
+    const { E } = sistema(dia);
+    for (const p of E.pacientes) {
+      const w = p.nome.split(" ");
+      assert.ok(w.every((x, i) => i === 0 || x !== w[i - 1]), `${p.prontuario} ${p.nome}`);
+    }
   }
 });

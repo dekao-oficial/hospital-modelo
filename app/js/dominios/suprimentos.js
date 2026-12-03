@@ -22,7 +22,7 @@
  */
 import { ok, erro, proximo, arred, texto, ehObjeto, diasDaQuery, somar } from "../nucleo/util.js";
 import { somaDias, isoValido, inicioMes } from "../nucleo/datas.js";
-import { validaCC, descCC, criarTituloPagar } from "./cadastros.js";
+import { validaCC, descCC, criarTituloPagar, existe } from "./cadastros.js";
 import { gravarEntrada, alertasEstoque } from "./estoque.js";
 
 export const id = "suprimentos";
@@ -199,7 +199,7 @@ function conferirItens(E, itens) {
   for (const it of itens) {
     if (!ehObjeto(it) || typeof it.produto !== "string" || typeof it.quantidade !== "number")
       return { erro: erro(400, "Cada item precisa de produto (texto) e quantidade (numero).") };
-    if (!E.produtos[it.produto]) return { erro: erro(422, `Produto ${it.produto} nao encontrado.`) };
+    if (!existe(E.produtos, it.produto)) return { erro: erro(422, `Produto ${it.produto} nao encontrado.`) };
     if (!qtdValida(it.quantidade)) return { erro: erro(422, `Quantidade invalida para ${it.produto} (maior que zero, ate ${MAX_QTD}, com ate 2 casas).`) };
     total.set(it.produto, arred((total.get(it.produto) || 0) + it.quantidade, 4));
   }
@@ -396,7 +396,7 @@ export const rotas = [
       sc.status = "aprovada";
       sc.decisao = { papel, data: hoje, motivo: "" };
       ctx.registro = `Solicitacao de compra ${sc.numero} aprovada (${reais(sc.valor)})`;
-      return ok({ numero: sc.numero, status: sc.status, valor: sc.valor, mensagem: "Solicitacao aprovada. Ja pode virar pedido de compra." }, 201);
+      return ok({ numero: sc.numero, status: sc.status, valor: sc.valor, mensagem: "Solicitacao aprovada. Ja pode virar pedido de compra." });
     }
   },
   {
@@ -416,7 +416,7 @@ export const rotas = [
       sc.status = "reprovada";
       sc.decisao = { papel, data: hoje, motivo };
       ctx.registro = `Solicitacao de compra ${sc.numero} reprovada`;
-      return ok({ numero: sc.numero, status: sc.status, motivo, mensagem: "Solicitacao reprovada." }, 201);
+      return ok({ numero: sc.numero, status: sc.status, motivo, mensagem: "Solicitacao reprovada." });
     }
   },
   {
@@ -443,7 +443,7 @@ export const rotas = [
       if (lista.length > MAX_SOLICITACOES) return erro(400, `No maximo ${MAX_SOLICITACOES} solicitacoes por pedido.`);
       if (typeof corpo.fornecedor !== "string" || !corpo.fornecedor.trim()) return erro(400, "Informe o fornecedor (codigo, texto).");
       const fornecedor = corpo.fornecedor.trim();
-      if (!E.fornecedores[fornecedor]) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
+      if (!existe(E.fornecedores, fornecedor)) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
       const scs = [];
       for (const n of new Set(lista.map(x => x.trim()))) {
         const sc = sc1De(E, filial, n);

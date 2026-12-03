@@ -147,7 +147,7 @@ function desenharCasca() {
 
   const atalhos = (ATALHOS[sessao.papel] || ATALHOS.gestor).map(id => TELAS.find(t => t.id === id)).filter(t => t && pode(t.papeis));
   $("#barraInf").innerHTML = atalhos.map(t => `<a href="#/${t.id}" data-tela="${t.id}">${icone(t.icone)}<span>${esc(t.titulo.split(" ")[0])}</span></a>`).join("") +
-    `<button type="button" id="maisMenu" aria-controls="lateral">${icone("mais")}<span>Menu</span></button>`;
+    `<button type="button" id="maisMenu" aria-controls="lateral" aria-expanded="false">${icone("mais")}<span>Menu</span></button>`;
   $("#barraInf").style.gridTemplateColumns = `repeat(${atalhos.length + 1},1fr)`;
   $("#maisMenu").addEventListener("click", abrirMenu);
   marcarMenu(rotaAtual().id);
@@ -159,10 +159,13 @@ function marcarMenu(id) {
   });
 }
 
-function abrirMenu() {
+let abridor = null; // botão que abriu o menu (topo ou barra inferior): o foco volta para ele ao fechar
+function abrirMenu(e) {
+  abridor = (e && e.currentTarget) || null;
   $("#lateral").classList.add("aberta");
   $("#veu").hidden = false;
   $("#abrirMenu").setAttribute("aria-expanded", "true");
+  if ($("#maisMenu")) $("#maisMenu").setAttribute("aria-expanded", "true");
   const atual = $("#lateral [aria-current=page]") || $("#lateral a");
   if (atual) atual.focus();
 }
@@ -171,6 +174,11 @@ function fecharMenu() {
   $("#lateral").classList.remove("aberta");
   $("#veu").hidden = true;
   $("#abrirMenu").setAttribute("aria-expanded", "false");
+  if ($("#maisMenu")) $("#maisMenu").setAttribute("aria-expanded", "false");
+  // O menu fechado fica invisível: o foco não pode ficar preso lá dentro (Esc, véu, botão fechar).
+  // Na navegação, o hashchange leva o foco para o conteúdo logo depois.
+  const volta = abridor && abridor.isConnected ? abridor : $("#abrirMenu");
+  if (volta && volta.offsetParent !== null) volta.focus();
 }
 
 // ---------- Navegação ----------
@@ -227,6 +235,9 @@ function trocarContexto(e) {
   sessao[s.dataset.ctx] = s.value;
   gravar("hm-sessao", sessao);
   desenharCasca();
+  // desenharCasca troca os <select>: devolve o foco ao novo, senão quem usa teclado volta ao início da página
+  const novo = document.getElementById(s.id);
+  if (novo) novo.focus();
   const tela = TELAS.find(t => t.id === rotaAtual().id);
   if (tela && !pode(tela.papeis)) location.hash = "#/painel"; else renderizar();
   toast(s.dataset.ctx === "filial" ? `Unidade: ${cad.filiais[sessao.filial].nome}` : `Perfil: ${NOMES_PAPEL[sessao.papel]}`, "info");
@@ -234,6 +245,8 @@ function trocarContexto(e) {
 
 async function iniciar() {
   instalarDicas();
+  // "Pular para o conteúdo" é href="#conteudo": deixar o navegador seguir trocaria o hash e a tela (iria para o painel)
+  $(".pular").addEventListener("click", e => { e.preventDefault(); $("#conteudo").focus(); });
   document.addEventListener("change", trocarContexto);
   $("#abrirMenu").addEventListener("click", abrirMenu);
   $("#veu").addEventListener("click", fecharMenu);
@@ -241,6 +254,7 @@ async function iniciar() {
   window.addEventListener("hashchange", () => { renderizar(); window.scrollTo(0, 0); $("#conteudo").focus({ preventScroll: true }); });
   await prepararConexao();
   await iniciarDados();
+  // Versão nova do app: é o próprio sw.js que recarrega as janelas abertas (funciona até em página da versão antiga)
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 

@@ -109,3 +109,49 @@ test("ponto de pedido por unidade: a faculdade nao estoca medicamento e nao rece
   assert.equal(chamar("GET", "/api/hm/v1/saldo?produto=MED000202", undefined, { filial: "04" }).corpo.pontoPedido, 0);
   assert.equal(chamar("GET", "/api/hm/v1/saldo?produto=MED000202", undefined, { filial: "01" }).corpo.pontoPedido, 200);
 });
+
+test("codigos do pedido so valem se forem do cadastro: kit, produto e destino (sem 500 nem poluir o Object.prototype)", () => {
+  const { E, chamar } = sistema();
+  const antes = JSON.stringify(E);
+  // antes: kit "constructor" achava o Object e estourava em k.itens.map (500)
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes", { kit: "constructor", quantidade: 1, cirurgia: "C1", centroCusto: "110201" }).status, 422);
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes", { kit: "__proto__", quantidade: 1, cirurgia: "C1", centroCusto: "110201" }).status, 422);
+  assert.equal(chamar("GET", "/api/hm/v1/saldo?produto=constructor").status, 404);
+  const avulsa = chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: "140101", itens: [{ produto: "toString", quantidade: 1 }] });
+  assert.equal(avulsa.status, 422);
+  assert.match(avulsa.corpo.erro, /Produto toString nao encontrado/);
+  // antes: destino "__proto__" gravava o lote em Object.prototype e respondia 201
+  for (const destino of ["__proto__", "constructor", "hasOwnProperty"])
+    assert.equal(chamar("POST", "/api/hm/v1/transferencias", { destino, itens: [{ produto: "MAT000107", quantidade: 1 }] }, { papel: "farmacia" }).status, 422, destino);
+  assert.equal(({}).MAT000107, undefined);
+  assert.equal(Object.MAT000107, undefined);
+  assert.equal(JSON.stringify(E), antes);
+});
+
+test("requisicao avulsa: tipos errados = 400, observacao ate 120 e projeto so da propria unidade", () => {
+  const { E, chamar } = sistema();
+  const itens = [{ produto: "MAT000107", quantidade: 1 }];
+  const fac = { filial: "04", papel: "academico" };
+  // antes: projeto numerico era ignorado e a requisicao saia sem projeto (201)
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: "440101", projeto: 1, itens }, fac).status, 400);
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: 440101, itens }, fac).status, 400);
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: "440101", observacao: 5, itens }, fac).status, 400);
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: "440101", observacao: "x".repeat(121), itens }, fac).status, 422);
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: "440101", observacao: "x".repeat(120), itens }, fac).status, 201);
+  // antes: o hospital 01 gastava a verba do PRJ001 (da faculdade) com o estoque dele
+  const consumo = E.sd3.filter(l => l.projeto === "PRJ001").length;
+  const outra = chamar("POST", "/api/hm/v1/requisicoes-avulsas", { centroCusto: "140101", projeto: "PRJ001", itens }, { papel: "assistencial" });
+  assert.equal(outra.status, 422);
+  assert.match(outra.corpo.erro, /nesta unidade/);
+  assert.equal(E.sd3.filter(l => l.projeto === "PRJ001").length, consumo);
+  // kit: centro de custo de tipo errado era ignorado em silencio (caia no CC padrao do kit)
+  assert.equal(chamar("POST", "/api/hm/v1/requisicoes", { kit: "000002", quantidade: 1, cirurgia: "C2", centroCusto: 110201 }).status, 400);
+});
+
+test("saldo insuficiente: a mensagem da API sai sem acento (descricao do cadastro passa por semAcento)", () => {
+  const { chamar } = sistema();
+  const r = chamar("POST", "/api/hm/v1/requisicoes", { kit: "000001", quantidade: 50, cirurgia: "C" });
+  assert.equal(r.status, 422);
+  assert.match(r.corpo.erro, /^[\x20-\x7e\n]*$/, r.corpo.erro);
+  assert.match(r.corpo.erro, /MAT000101 Luva cirurgica esteril no 7,5 \(par\): faltam/);
+});

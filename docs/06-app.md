@@ -80,8 +80,14 @@ As mensagens de erro são as mesmas dos fontes, sem acento, como viriam do Proth
 - `manifest.webmanifest`: nome, cor e ícones (192 e 512 px, *maskable*).
 - `sw.js` (service worker): guarda a "casca" (HTML, CSS, módulos JS, ícones) para abrir sem internet.
   **Dado do hospital nunca vem do cache:** `/api/`, `/demo/` e `config.json` vão sempre para a rede.
+- **Rede primeiro:** com internet, cada arquivo vem sempre do servidor (sem aceitar cópia velha do cache do
+  navegador); o que está guardado só é usado sem internet.
 - Cada tela é um módulo carregado só quando aberto. A lista da casca é gerada por `npm run casca`;
   um teste falha se ela estiver desatualizada. Ao mudar um arquivo, suba a `VERSAO` no `sw.js`.
+- **Versão nova:** quando a `VERSAO` muda, o service worker novo assume e **recarrega as janelas abertas** uma vez.
+  Sem isso, a página aberta continuaria com os módulos antigos na memória e a próxima tela, carregada da versão
+  nova, poderia chamar uma função que o módulo antigo não tem. A recarga é disparada fora da ativação: esperar por
+  ela dentro da ativação travaria, porque a própria recarga precisa do service worker já ativo.
 
 ## Para apontar para um Protheus de verdade (não testado)
 

@@ -5,7 +5,7 @@
  * medicamentos (SD3 com o prontuário) e cirurgias.
  */
 import { esc, br, num, moeda, chip, kpis, tabela, cartao, campo, selecao, botao, lerFormulario, vazio } from "../ui.js";
-import { montarAbas, carregar, mostrarResultado, comBotao } from "./comum.js";
+import { montarAbas, carregar, mostrarResultado, comBotao, deuCerto } from "./comum.js";
 
 const ABAS = [
   { id: "busca", rotulo: "Buscar" },
@@ -19,7 +19,7 @@ const TM = { "501": "Requisição", "502": "Dispensação" };
 export const textoIdade = p => (p.idade > 0 ? `${p.idade} ano${p.idade > 1 ? "s" : ""}` : `${num(p.idadeDias || 0)} dia(s)`);
 const decodificar = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const linkFicha = pront => `#/pacientes/ficha/${encodeURIComponent(pront)}`;
-const alergiasChips = lista => (lista && lista.length ? lista.map(a => chip(`alergia: ${a}`, "critico")).join(" ") : "");
+const alergiasChips = lista => (lista && lista.length ? lista.map(a => chip(`alergia: ${a}`, "atencao")).join(" ") : "");
 
 export async function render(el, app, sub) {
   const { ativa, corpo } = montarAbas(el, app, {
@@ -77,7 +77,9 @@ async function ficha(el, app, [pront = ""]) {
     const atual = p.internacao;
     const escreve = app.pode(["assistencial"]);
     const acoes = [];
-    if (atual && atual.filial === app.filial) acoes.push(`<a class="go" href="#/leitos/internados">Ver internação (transferir ou dar alta)</a>`);
+    // Leitos é das telas de Assistencial e Financeiro (registro.js): a Farmácia cairia em "não acessa esta tela"
+    if (atual && atual.filial === app.filial && app.pode(["assistencial", "financeiro"]))
+      acoes.push(`<a class="go" href="#/leitos/internados">${escreve ? "Ver internação (transferir ou dar alta)" : "Ver internação"}</a>`);
     if (!atual && escreve && app.unidade.tipo === "hospital") acoes.push(`<a class="go" href="#/leitos/internar/paciente/${encodeURIComponent(p.prontuario)}">Internar nesta unidade</a>`);
 
     const dados = cartao(
@@ -142,8 +144,10 @@ async function ficha(el, app, [pront = ""]) {
 
 // ---------- Cadastro ----------
 async function novo(el, app) {
-  const rc = await app.chamar("GET", "/api/hm/v1/convenios");
-  const convenios = rc.status === 200 ? rc.corpo.convenios.map(c => [c.nome, `${c.nome} (conta vence em ${c.prazoDias} dias)`]) : [];
+  // Sem a lista de convênios o cadastro não tem como ser preenchido: mostra o erro em vez de um select vazio
+  const dc = await carregar(el, app, "/api/hm/v1/convenios", () => {}, "Não foi possível carregar os convênios");
+  if (!dc) return;
+  const convenios = dc.convenios.map(c => [c.nome, `${c.nome} (conta vence em ${c.prazoDias} dias)`]);
   el.innerHTML = `<form class="card" id="f-pac" novalidate>
     <p class="mut">Um prontuário para o complexo inteiro. A API recusa o mesmo nome com a mesma data de nascimento (paciente já cadastrado).</p>
     ${campo({ id: "nome", rotulo: "Nome completo", maxlength: "60", autocomplete: "off", placeholder: "Nome e sobrenome" })}
@@ -167,7 +171,7 @@ async function novo(el, app) {
         sucesso: c => `<p><b>${esc(c.paciente.nome)}</b> · ${textoIdade(c.paciente)} · ${esc(c.paciente.convenio)}</p>` +
           `<div class="acoes"><a class="go" href="${linkFicha(c.prontuario)}">Abrir ficha</a>` +
           (app.unidade.tipo === "hospital" ? `<a href="#/leitos/internar/paciente/${encodeURIComponent(c.prontuario)}">Internar agora</a>` : "") + `</div>` });
-      if (r.status === 201) { app.toast(`Paciente cadastrado: prontuário ${r.corpo.prontuario}`); f.reset(); }
+      if (deuCerto(r)) { app.toast(`Paciente cadastrado: prontuário ${r.corpo.prontuario}`); f.reset(); }
       if (r.status === 409 && r.corpo.prontuario)
         alvo.querySelector(".card").insertAdjacentHTML("beforeend", `<div class="acoes"><a class="go" href="${linkFicha(r.corpo.prontuario)}">Abrir a ficha do prontuário ${esc(r.corpo.prontuario)}</a></div>`);
     });

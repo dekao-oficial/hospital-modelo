@@ -6,6 +6,67 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 03/12/2026 (qui)
 
+### Codecheck geral do sistema (fim da Sprint 8)
+- **Como:** dois revisores independentes. Um revisou as regras e a API, com cerca de 1,8 milhão de chamadas com
+  dado errado de propósito. O outro revisou as telas, percorrendo 6 perfis × 4 unidades × todas as telas no tamanho
+  de celular. Cada defeito foi reproduzido antes de corrigir e ganhou um teste. Depois vieram os fluxos de ponta a
+  ponta na tela:
+  - realizar cirurgia baixando o kit;
+  - alta fechando a conta;
+  - compras: sugestão, solicitação, aprovação, pedido, nota e título a pagar.
+- **Regras e API (o que estava errado):**
+  - **Código vindo do usuário procurado num objeto comum.** `"constructor"` ou `"__proto__"` "existiam" porque vêm do
+    próprio JavaScript. Um destino de transferência `__proto__` chegava a gravar lote no protótipo de todos os
+    objetos. Agora todo código de cadastro passa por `existe()` (`Object.hasOwn`): produto, kit, fornecedor,
+    unidade, perfil e centro de custo.
+  - URL com `%` mal formado e caminho que não é URL viravam **500**. Agora devolvem 400.
+  - **Requisição avulsa:**
+    - um hospital conseguia debitar projeto da faculdade;
+    - tipo errado era ignorado em silêncio;
+    - a observação não tinha limite de tamanho.
+  - **Depreciação:** de 31/01 a 28/02 contava 0 meses (fim de mês agora fecha o mês).
+  - **Mensagem de saldo insuficiente com acento.** A descrição do produto entrava na mensagem; agora sai sem acento,
+    como as outras.
+  - **HTTP:** **201 só quando nasce um registro com número próprio** (requisição, título, pedido, nota). Mudança de
+    situação devolve **200**: aprovar, cancelar, mudar leito, baixar bem.
+  - **Kit já requisitado:** a cirurgia cujo kit já tinha sido requisitado pela tela de estoque não podia mais ser
+    realizada (409 para sempre). Agora realizar vincula a requisição existente, não baixa de novo e leva o consumo
+    para a conta do paciente.
+- **Telas:**
+  - dado da API escapado em todo lugar;
+  - link para tela que o perfil não abre vira texto;
+  - botão protegido contra duplo clique;
+  - resposta lenta não sobrescreve a mais nova;
+  - foco do teclado volta ao lugar certo;
+  - indicadores em 2 colunas no celular;
+  - alergia com o mesmo selo em todas as telas.
+- **Outros:**
+  - o app recarrega sozinho quando sai uma versão nova, para não misturar módulos de versões diferentes. Foi a
+    varredura no navegador que mostrou o problema: telas novas com o `comum.js` antigo. A primeira tentativa travou,
+    porque a ativação esperava a recarga e a recarga esperava a ativação; agora a recarga é disparada sem esperar;
+  - o catálogo de rotas do [07-sistema-app.md](07-sistema-app.md) agora é gerado do próprio roteador (`npm run rotas`).
+- **Resultado:** 114 testes passando; nenhum erro nas varreduras.
+
+### Sprint 8: sistema do complexo
+- **O quê:** o app deixou de ser só estoque e virou o sistema de um **complexo fictício** com três hospitais e uma
+  faculdade de saúde, cada um como uma filial ([07-sistema-app.md](07-sistema-app.md)):
+  - **núcleo** único para o navegador e a API simulada: roteador com perfis (403), transação que desfaz tudo quando a
+    regra recusa (o `DisarmTransaction` do app) e auditoria de toda gravação que deu certo;
+  - **módulos:** estoque (com transferência entre unidades e requisição avulsa), pacientes, leitos e internação (alta
+    gera a conta e o título a receber), centro cirúrgico (realizar a cirurgia requisita o kit), farmácia (prescrição
+    com checagem de alergia e dispensação por FEFO), compras (alçada de aprovação, pedido) e recebimento (nota dá
+    entrada no lote e gera o título a pagar), financeiro (baixa total e parcial, fluxo de caixa), custos (por setor,
+    material, unidade e projeto), patrimônio (depreciação, manutenção), ensino (alunos, estágios nos hospitais,
+    mensalidades) e pesquisa (projetos com verba de materiais);
+  - **painel** com os alertas e indicadores de todos os módulos e a visão do complexo, unidade ao lado de unidade;
+  - **15 telas**, carregadas só quando abertas; troca de unidade e de perfil no alto da tela;
+  - ponto de pedido por unidade (a faculdade não estoca medicamento).
+- **Como foi feito:** primeiro o núcleo, os cadastros, o estoque e o contrato entre os módulos; depois cinco módulos
+  construídos em paralelo, cada um com os seus arquivos e testes; depois a integração e um codecheck geral feito por
+  dois revisores independentes (regras e API; telas).
+- **Por quê:** "é assim que eu implementaria" agora mostra o raciocínio de um sistema inteiro: o que é compartilhado e o
+  que é de cada filial, como um módulo grava no outro só pela função do dono, e onde fica a transação.
+
 ### Sprint 7: app rodando
 - **O quê:**
   - [app/](../app/): app de celular (PWA) que roda em modo demonstração ou chamando a API por HTTP, sem mudar as telas;

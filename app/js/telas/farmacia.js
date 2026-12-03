@@ -4,7 +4,7 @@
  * A API recusa medicamento a que o paciente é alérgico (na prescrição e de novo na dispensação).
  */
 import { esc, br, num, chip, kpis, tabela, cartao, campo, selecao, botao, vazio, cabecalho } from "../ui.js";
-import { montarAbas, carregar, mostrarResultado, comBotao, tabelaItens, blocoItens, ligarItens, lerItens } from "./comum.js";
+import { montarAbas, carregar, mostrarResultado, comBotao, tabelaItens, blocoItens, ligarItens, lerItens, deuCerto } from "./comum.js";
 
 const API = "/api/hm/v1/prescricoes";
 const ABAS = [
@@ -30,7 +30,7 @@ export async function render(el, app, sub) {
 }
 
 // ---------- Peças ----------
-const chipsAlergia = alergias => (alergias || []).map(a => chip(`alérgico a ${a}`, "atencao")).join(" ");
+const chipsAlergia = alergias => (alergias || []).map(a => chip(`alergia: ${a}`, "atencao")).join(" ");
 
 const cabPrescricao = p => `<p class="mut">${br(p.data)} · ${esc(p.medico)} · leito ${esc(p.leito || "–")} · ${esc(p.descricaoSetor)} (CC ${esc(p.setor)}) · pront. ${esc(p.prontuario)}</p>` +
   (p.alergias.length ? `<p>${chipsAlergia(p.alergias)}</p>` : "");
@@ -91,7 +91,7 @@ async function pendentes(el, app) {
         titulo: dispensar ? `Prescrição ${p.numero} dispensada` : `Prescrição ${p.numero} cancelada`,
         tituloErro: dispensar ? "Não dispensou" : "Não cancelou",
         sucesso: c => (dispensar ? `<p class="mut">Documento ${esc(c.documento)} · TM 502 · CC ${esc(c.centroCusto)} · paciente ${esc(p.prontuario)}</p>${tabelaItens(c.itens, "O que saiu de cada lote")}` : "") });
-      if (r.status === 201) { app.toast(dispensar ? `Prescrição ${p.numero} dispensada` : `Prescrição ${p.numero} cancelada`, dispensar ? "ok" : "info"); await listar(); }
+      if (deuCerto(r)) { app.toast(dispensar ? `Prescrição ${p.numero} dispensada` : `Prescrição ${p.numero} cancelada`, dispensar ? "ok" : "info"); await listar(); }
     });
   });
 
@@ -153,7 +153,7 @@ async function prescrever(el, app) {
       mostrarResultado(alvo, { metodo: "POST", caminho: API, corpo, r, titulo: `Prescrição ${r.corpo.numero || ""}`, tituloErro: "Não gravou a prescrição",
         sucesso: c => `<p class="mut">${esc(c.prescricao.nomePaciente)} · leito ${esc(c.prescricao.leito)} · ${esc(c.prescricao.medico)}</p>${tabelaPrescricao(c.prescricao, true)}` +
           `<div class="acoes"><a class="go" href="#/farmacia/pendentes">Ver pendentes da farmácia</a></div>` });
-      if (r.status === 201) app.toast(`Prescrição ${r.corpo.numero} gravada`);
+      if (deuCerto(r)) app.toast(`Prescrição ${r.corpo.numero} gravada`);
     });
   });
 }

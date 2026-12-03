@@ -31,6 +31,8 @@ O critério de prioridade é **o que quebra se a suposição estiver errada**.
 | 12 | `HMESTAPI.tlpp` | Autenticação do REST e uso do retorno da função anotada | Configuração do REST do ambiente |
 | 13 | `HMESTLIB.prw` (HMALEMIN) | Percorrer todos os produtos ativos é rápido o bastante | Medir a API de alertas com a base real; se demorar, filtrar por tipo ou grupo de produto |
 | 14 | App ([06-app.md](06-app.md)) | O REST do Protheus aceita chamadas do endereço do app (CORS) em `https` | Configuração do REST do ambiente |
+| 15 | App, estoque ([07-sistema-app.md](07-sistema-app.md)) | Ponto de pedido por unidade = indicadores de produto por filial, que sobrepõem o `B1_EMIN` (tabela SBZ) | TDN da SBZ e do parâmetro que liga os indicadores por filial |
+| 16 | App, demais módulos ([06-app.md](06-app.md)) | Compras, nota de entrada, financeiro e ativo fixo seriam as rotinas padrão chamadas por MsExecAuto, não código novo | TDN de cada rotina (nome e versão) e das alçadas de aprovação de compras |
 
 ## O que já foi confirmado de forma indireta
 

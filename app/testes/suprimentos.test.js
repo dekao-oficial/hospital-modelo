@@ -57,7 +57,7 @@ test("fluxo completo: solicitacao -> aprovacao -> pedido -> nota: estoque no lot
   assert.match(num, /^\d{6}$/);
 
   const ap = chamar("POST", `${API}/solicitacoes/${num}/aprovar`, undefined, como("suprimentos"));
-  assert.equal(ap.status, 201, JSON.stringify(ap.corpo));
+  assert.equal(ap.status, 200, JSON.stringify(ap.corpo)); // aprovar so muda a situacao: 200
   assert.equal(ap.corpo.status, "aprovada");
 
   const pc = chamar("POST", `${API}/pedidos`, { solicitacoes: [num], fornecedor: "000001" }, como("suprimentos"));
@@ -148,13 +148,13 @@ test("alcada: Compras aprova ate R$ 5.000,00; acima disso 403 e so a Gestao apro
   assert.equal(E.sc1.find(s => s.numero === num).status, "aberta");
 
   const gestor = chamar("POST", `${API}/solicitacoes/${num}/aprovar`, undefined, como("gestor"));
-  assert.equal(gestor.status, 201);
+  assert.equal(gestor.status, 200);
   assert.deepEqual(E.sc1.find(s => s.numero === num).decisao, { papel: "gestor", data: HOJE, motivo: "" });
 
   // exatamente no limite: Compras aprova
   const limite = chamar("POST", `${API}/solicitacoes`, { centroCusto: "160101", itens: [{ produto: "MAT000110", quantidade: 1562.5 }] }, como("suprimentos"));
   assert.equal(limite.corpo.valor, 5000);
-  assert.equal(chamar("POST", `${API}/solicitacoes/${limite.corpo.numero}/aprovar`, undefined, como("suprimentos")).status, 201);
+  assert.equal(chamar("POST", `${API}/solicitacoes/${limite.corpo.numero}/aprovar`, undefined, como("suprimentos")).status, 200);
 
   // a da semente (R$ 5.620,00) também espera a Gestão
   const semente = E.sc1.find(s => s.filial === "01" && s.status === "aberta" && s.valor > 5000);
@@ -186,7 +186,7 @@ test("solicitacao: 400 formato, 422 regra, 404/409 na aprovacao, motivo obrigato
   assert.equal(chamar("POST", `${API}/solicitacoes/${aberta.numero}/reprovar`, {}, como("suprimentos")).status, 400);
   assert.equal(chamar("POST", `${API}/solicitacoes/${aberta.numero}/reprovar`, { motivo: "  " }, como("suprimentos")).status, 400);
   const rep = chamar("POST", `${API}/solicitacoes/${aberta.numero}/reprovar`, { motivo: "Sem verba no mes" }, como("suprimentos"));
-  assert.equal(rep.status, 201);
+  assert.equal(rep.status, 200);
   assert.deepEqual(E.sc1.find(s => s.numero === aberta.numero).decisao, { papel: "suprimentos", data: HOJE, motivo: "Sem verba no mes" });
   assert.equal(chamar("POST", `${API}/solicitacoes/${aberta.numero}/aprovar`, undefined, como("suprimentos")).status, 409);
   assert.equal(chamar("POST", `${API}/solicitacoes/${aberta.numero}/reprovar`, { motivo: "de novo" }, como("suprimentos")).status, 409);
@@ -214,7 +214,7 @@ test("pedido: so solicitacao aprovada desta unidade; fornecedor valido; mesmo pr
 
   const nova = () => chamar("POST", `${API}/solicitacoes`, { centroCusto: "110201", itens: [{ produto: "MAT000104", quantidade: 10 }] }).corpo.numero;
   const a = nova(), b = nova();
-  for (const n of [a, b]) assert.equal(chamar("POST", `${API}/solicitacoes/${n}/aprovar`).status, 201);
+  for (const n of [a, b]) assert.equal(chamar("POST", `${API}/solicitacoes/${n}/aprovar`).status, 200);
   const pc = post({ solicitacoes: [a, b, aprovada.numero, a], fornecedor: "000005" });
   assert.equal(pc.status, 201, JSON.stringify(pc.corpo));
   assert.deepEqual(pc.corpo.solicitacoes, [a, b, aprovada.numero]);
@@ -248,7 +248,7 @@ test("sugestao pelo ponto de pedido: 2 x ponto - saldo no CC do almoxarifado; re
   assert.equal(dup.status, 409);
   assert.deepEqual(dup.corpo.solicitacoes, [r.corpo.numero]);
   // aprovada ainda conta como em aberto (não virou pedido)
-  assert.equal(chamar("POST", `${API}/solicitacoes/${r.corpo.numero}/aprovar`).status, 201);
+  assert.equal(chamar("POST", `${API}/solicitacoes/${r.corpo.numero}/aprovar`).status, 200);
   assert.equal(chamar("POST", `${API}/solicitacoes/sugestao`).status, 409);
   // um material novo abaixo do ponto: sugere só ele e informa os que já estavam
   E.sb2["01"].MAT000102 = 10;
@@ -377,4 +377,16 @@ test("alertas e indicadores: aprovacao pendente, pedido atrasado e compras no me
   assert.equal(nf.corpo.statusPedido, "atendido");
   const p2b = chamar("GET", `${API}/painel`, undefined, { filial: "02" }).corpo;
   assert.equal(p2b.alertas.some(a => a.dominio === "suprimentos" && a.tom === "critico"), false);
+});
+
+test("produto e fornecedor so valem se forem do cadastro (antes: SC com valor NaN e titulo com vencimento NaN-NaN-NaN)", () => {
+  const { E, chamar } = sistema();
+  const antes = JSON.stringify(E);
+  const sc = chamar("POST", `${API}/solicitacoes`, { centroCusto: "140101", itens: [{ produto: "constructor", quantidade: 1 }] }, como("suprimentos"));
+  assert.equal(sc.status, 422);
+  assert.match(sc.corpo.erro, /Produto constructor nao encontrado/);
+  const aprovada = E.sc1.find(s => s.filial === "01" && s.status === "aprovada" && !s.pedido);
+  for (const fornecedor of ["constructor", "__proto__", "toString"])
+    assert.equal(chamar("POST", `${API}/pedidos`, { solicitacoes: [aprovada.numero], fornecedor }, como("suprimentos")).status, 422, fornecedor);
+  assert.equal(JSON.stringify(E), antes);
 });

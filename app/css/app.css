@@ -114,7 +114,7 @@ main:focus{outline:none}
 .chip.critico::before{content:"⛔"}
 .chip.info::before{content:"ℹ"}
 
-.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));margin:6px 0 4px}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));margin:6px 0 4px}
 .kpi{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);color:var(--ink);text-decoration:none;position:relative}
 a.kpi:hover{border-color:var(--emdk)}
 .kpi.atencao{box-shadow:inset 4px 0 0 var(--atencao)}

@@ -4,7 +4,7 @@
  * centro cirúrgico e na conta do paciente. Se faltar qualquer item, nada é gravado.
  */
 import { esc, br, num, chip, kpis, tabela, cartao, campo, selecao, area, botao, lerFormulario, barras, cabecalho } from "../ui.js";
-import { montarAbas, carregar, mostrarResultado, comBotao, tabelaItens } from "./comum.js";
+import { montarAbas, carregar, mostrarResultado, comBotao, tabelaItens, deuCerto } from "./comum.js";
 import { somaDias } from "../nucleo/datas.js";
 
 const API = "/api/hm/v1/cirurgias";
@@ -117,7 +117,7 @@ async function agenda(el, app, dataPedida) {
       mostrarResultado(res, { metodo: "POST", caminho, corpo: undefined, r, titulo: `Cirurgia ${c.numero} realizada`, tituloErro: "Não realizou",
         sucesso: x => `<p class="mut">Requisição de kit ${esc(x.requisicao)} · documento ${esc(x.documento)} · CC ${esc(x.centroCusto)}</p>` +
           tabelaItens(x.itens, "O que saiu de cada lote") });
-      if (r.status === 201) { app.toast(`Cirurgia ${c.numero} realizada; kit requisitado (${r.corpo.requisicao})`); await listar(); }
+      if (deuCerto(r)) { app.toast(`Cirurgia ${c.numero} realizada; kit requisitado (${r.corpo.requisicao})`); await listar(); }
     });
   }
 
@@ -140,7 +140,7 @@ async function agenda(el, app, dataPedida) {
       await comBotao(fc.querySelector("[type=submit]"), async () => {
         const r = await app.chamar("POST", caminho, corpo);
         mostrarResultado(res, { metodo: "POST", caminho, corpo, r, titulo: `Cirurgia ${c.numero} cancelada`, tituloErro: "Não cancelou" });
-        if (r.status === 201) { app.toast(`Cirurgia ${c.numero} cancelada`, "info"); await listar(); }
+        if (deuCerto(r)) { app.toast(`Cirurgia ${c.numero} cancelada`, "info"); await listar(); }
       });
     });
   }
@@ -190,7 +190,7 @@ async function agendar(el, app) {
         sucesso: c => `<p>${esc(c.cirurgia.procedimento)} · ${esc(c.cirurgia.nomePaciente)}<br><span class="mut">${br(c.cirurgia.data)} às ${esc(c.cirurgia.hora)} · sala ${esc(c.cirurgia.sala)} · CC ${esc(c.cirurgia.centroCusto)} ${esc(c.cirurgia.descricaoCC)}</span></p>` +
           `<p>${c.cirurgia.kitDisponivel ? chip("kit com saldo hoje", "ok") : chip("kit sem saldo hoje: providencie antes do dia", "atencao")}</p>` +
           `<div class="acoes"><a class="go" href="#/cirurgias/agenda/${esc(c.cirurgia.data)}">Ver na agenda do dia</a></div>` });
-      if (r.status === 201) app.toast(`Cirurgia ${r.corpo.numero} agendada`);
+      if (deuCerto(r)) app.toast(`Cirurgia ${r.corpo.numero} agendada`);
     });
   });
 }

@@ -10,7 +10,7 @@
 
 // ---------- Formatação ----------
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-export const br = iso => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "");
+export const br = iso => (iso ? esc(String(iso).slice(0, 10).split("-").reverse().join("/")) : "");
 export const brDH = iso => {
   if (!iso) return "";
   const d = new Date(iso);

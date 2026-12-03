@@ -1,10 +1,11 @@
 /*
  * Service worker do app: guarda a "casca" (HTML, CSS, módulos JS, ícones) para abrir sem internet.
+ * Estratégia: rede primeiro, cache se estiver sem internet (o app muda muito; versão velha confunde).
  * Chamadas à API, /demo/ e o config.json vão SEMPRE para a rede: dado do hospital não pode vir de cache.
  * A lista CASCA é gerada por "npm run casca" (ferramentas/lista-casca.js); um teste confere se está em dia.
  * Ao mudar qualquer arquivo da casca, suba a VERSAO para o celular baixar de novo.
  */
-const VERSAO = "hm-complexo-v3";
+const VERSAO = "hm-complexo-v7";
 // CASCA:INICIO
 const CASCA = [
   "./",
@@ -53,16 +54,27 @@ const CASCA = [
 ];
 // CASCA:FIM
 
+// cache: "reload" e "no-cache": nunca aceitar do cache HTTP do navegador uma cópia velha (o GitHub Pages manda
+// guardar por 10 minutos); sem isso a versão nova poderia nascer com arquivos da versão anterior.
 self.addEventListener("install", evento => {
-  evento.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA)).then(() => self.skipWaiting()));
+  evento.waitUntil(caches.open(VERSAO)
+    .then(c => c.addAll(CASCA.map(a => new Request(a, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
+// Versão nova assumindo no lugar de uma antiga: recarrega as janelas abertas. A página aberta já tem os módulos
+// da versão antiga na memória; a próxima tela (import() sob demanda) viria da nova e as duas não se misturam.
+// Na primeira instalação não havia versão antiga: não recarrega.
+// O recarregar fica FORA do waitUntil: a navegação passa por este service worker, que só atende depois de ativo;
+// esperar por ela dentro da ativação seria um esperando o outro para sempre.
 self.addEventListener("activate", evento => {
-  evento.waitUntil(
-    caches.keys()
-      .then(nomes => Promise.all(nomes.filter(n => n !== VERSAO).map(n => caches.delete(n))))
-      .then(() => self.clients.claim())
-  );
+  const pronto = caches.keys().then(nomes => {
+    const antigas = nomes.filter(n => n !== VERSAO);
+    return Promise.all(antigas.map(n => caches.delete(n))).then(() => self.clients.claim()).then(() => antigas.length > 0);
+  });
+  evento.waitUntil(pronto);
+  pronto.then(atualizou => atualizou && self.clients.matchAll({ type: "window" }))
+    .then(janelas => (janelas || []).forEach(j => j.navigate(j.url).catch(() => null)));
 });
 
 self.addEventListener("fetch", evento => {
@@ -71,15 +83,15 @@ self.addEventListener("fetch", evento => {
   const dinamico = url.pathname.includes("/api/") || url.pathname.includes("/demo/") || url.pathname.endsWith("config.json");
   if (evento.request.method !== "GET" || !mesmaOrigem || dinamico) return; // rede, sem cache
 
-  // Casca: responde do cache e atualiza em segundo plano (stale-while-revalidate)
+  // Casca: rede primeiro (com internet, sempre a versão nova, sem misturar módulos de versões diferentes);
+  // sem internet, o que está guardado. A cópia guardada é renovada a cada resposta boa da rede.
   evento.respondWith(
     caches.open(VERSAO).then(cache =>
-      cache.match(evento.request).then(guardado => {
-        const daRede = fetch(evento.request)
-          .then(resp => { if (resp.ok) cache.put(evento.request, resp.clone()); return resp; })
-          .catch(() => guardado);
-        return guardado || daRede;
-      })
+      fetch(evento.request.mode === "navigate" ? new Request(evento.request.url, { cache: "no-cache" })
+                                               : new Request(evento.request, { cache: "no-cache" }))
+        .then(resp => { if (resp.ok) cache.put(evento.request, resp.clone()); return resp; })
+        .catch(() => cache.match(evento.request).then(guardado => guardado ||
+          (evento.request.mode === "navigate" ? cache.match("index.html") : Response.error())))
     )
   );
 });

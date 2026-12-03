@@ -88,7 +88,9 @@ export function criarServidor({ hoje = hojeISO, agora = agoraISO, log = console.
   }
 
   async function tratar(req, res) {
-    const url = new URL(req.url, "http://localhost");
+    let url;
+    try { url = new URL(req.url, "http://localhost"); }
+    catch { return json(res, 400, { erro: "Caminho invalido." }); } // ex.: "GET //[": pedido mal formado, nao erro interno
     if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
     if (url.pathname === "/config.json") return json(res, 200, { modo: "api", base: "", tenantId: `${EMPRESA},01` });
     if (req.method === "POST" && url.pathname === "/demo/reiniciar") {

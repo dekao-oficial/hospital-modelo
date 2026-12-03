@@ -75,9 +75,13 @@ export function semente(E, hoje) {
 
   const novoPaciente = ({ idadeAnos, idadeDias = 0, sexo }) => {
     const s = sexo || (sorte() < 0.5 ? "F" : "M");
+    // Mesmos sorteios de sempre (o resto da semente não muda); sobrenome repetido vira o seguinte da lista
+    const primeiro = escolhe(NOMES[s]), sob1 = escolhe(SOBRENOMES);
+    let sob2 = escolhe(SOBRENOMES);
+    if (sob2 === sob1) sob2 = SOBRENOMES[(SOBRENOMES.indexOf(sob1) + 1) % SOBRENOMES.length];
     const p = {
       prontuario: proximo(E, "PRONT", 6),
-      nome: `${escolhe(NOMES[s])} ${escolhe(SOBRENOMES)} ${escolhe(SOBRENOMES)}`,
+      nome: `${primeiro} ${sob1} ${sob2}`,
       nascimento: somaDias(hoje, -(Math.round(idadeAnos * 365.25) + idadeDias + Math.floor(sorte() * 300))),
       sexo: s, convenio: escolhe(CONVENIOS), alergias: sorte() < 0.15 ? [escolhe(["Dipirona", "Penicilina", "Látex", "Iodo"])] : []
     };
@@ -358,7 +362,7 @@ export const rotas = [
       const de = l.situacao;
       l.situacao = situacao;
       ctx.registro = `Leito ${l.codigo}: ${de} para ${situacao}`;
-      return ok({ codigo: l.codigo, de, situacao, mensagem: `Leito ${l.codigo} agora esta ${situacao}.` }, 201);
+      return ok({ codigo: l.codigo, de, situacao, mensagem: `Leito ${l.codigo} agora esta ${situacao}.` });
     }
   },
   {
@@ -438,7 +442,7 @@ export const rotas = [
       i.setor = novo.setor;
       ctx.registro = `Internacao ${i.numero}: transferida do leito ${de} para ${cod}`;
       return ok({ numero: i.numero, de, para: cod, setor: novo.setor,
-                  mensagem: `Transferencia gravada. O leito ${de} foi para higienizacao.` }, 201);
+                  mensagem: `Transferencia gravada. O leito ${de} foi para higienizacao.` });
     }
   },
   {

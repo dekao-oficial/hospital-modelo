@@ -13,7 +13,7 @@
  */
 import { ok, erro, proximo, arred, texto, ehObjeto, diasDaQuery, somar } from "../nucleo/util.js";
 import { somaDias, diasEntre, isoValido } from "../nucleo/datas.js";
-import { validaCC, descCC } from "./cadastros.js";
+import { validaCC, descCC, existe } from "./cadastros.js";
 
 export const id = "estoque";
 
@@ -21,6 +21,7 @@ export const DIAS_AVISO = 30;       // ES_HMDIASV
 const MAX_LINHAS = 999;             // limite da MATA241
 const MAX_KITS = 999;               // ZZ3_QTDKIT N 3
 const TAM_CIRURGIA = 15;            // ZZ3_CIRURG C 15
+const TAM_OBSERVACAO = 120;         // mesmo limite das outras observações (a tela já corta em 120)
 export const TM_REQUISICAO = "501"; // ES_HMTMREQ
 export const TM_DISPENSACAO = "502";
 export const TM_TRANSF_SAI = "999"; // RE4: movimento automático, NÃO é consumo
@@ -245,7 +246,10 @@ export function gravarEntrada(E, filial, cod, lote, validade, quantidade) {
   }
 }
 
-const descricaoItem = (E, l) => {
+// NFKD também troca "º" por "o" (Luva nº 7,5 -> Luva no 7,5)
+const semAcento = s => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "");
+
+export const descricaoItem = (E, l) => {
   const p = E.produtos[l.produto];
   return { produto: l.produto, descricao: p.desc, local: l.local, unidade: p.um, lote: l.lote,
            validade: l.validade, quantidade: l.quantidade, custo: l.custo };
@@ -261,7 +265,7 @@ export function planejarItens(E, filial, itens, hoje) {
   for (const it of itens) {
     if (!ehObjeto(it) || typeof it.produto !== "string" || typeof it.quantidade !== "number")
       return { erro: erro(400, "Cada item precisa de produto (texto) e quantidade (numero).") };
-    if (!E.produtos[it.produto]) return { erro: erro(422, `Produto ${it.produto} nao encontrado.`) };
+    if (!existe(E.produtos, it.produto)) return { erro: erro(422, `Produto ${it.produto} nao encontrado.`) };
     if (!(it.quantidade > 0) || arred(it.quantidade, 2) !== it.quantidade)
       return { erro: erro(422, `Quantidade invalida para ${it.produto} (maior que zero, ate 2 casas).`) };
     total.set(it.produto, arred((total.get(it.produto) || 0) + it.quantidade, 4));
@@ -270,10 +274,10 @@ export function planejarItens(E, filial, itens, hoje) {
   for (const [cod, quantidade] of total) {
     const p = E.produtos[cod];
     const plano = planejarSaida(E, filial, cod, quantidade, hoje);
-    // Mesmas mensagens do HMEST02Itn (ADVPL)
+    // Mesmas mensagens do HMEST02Itn (ADVPL). Mensagem da API sem acento: a descrição do cadastro passa por semAcento
     if (plano.falta > 0) faltas.push(p.rastro === "L"
-      ? `${cod} ${p.desc}: faltam ${plano.falta} em lotes dentro da validade`
-      : `${cod} ${p.desc}: pede ${quantidade}, disponivel ${saldoArmazem(E, filial, cod)}`);
+      ? `${cod} ${semAcento(p.desc)}: faltam ${plano.falta} em lotes dentro da validade`
+      : `${cod} ${semAcento(p.desc)}: pede ${quantidade}, disponivel ${saldoArmazem(E, filial, cod)}`);
     planos.push([cod, plano.linhas]);
   }
   if (faltas.length) return { erro: erro(422, "Saldo insuficiente:\n- " + faltas.join("\n- ")) };
@@ -289,6 +293,7 @@ export function requisitarKit(E, filial, corpo, hoje) {
   if (typeof corpo.cirurgia !== "string" || !corpo.cirurgia.trim()) return erro(400, "Informe o numero da cirurgia (texto).");
   if (corpo.complementar !== undefined && typeof corpo.complementar !== "boolean") return erro(400, "complementar deve ser true ou false.");
   if (corpo.paciente !== undefined && typeof corpo.paciente !== "string") return erro(400, "paciente deve ser texto (prontuario).");
+  if (corpo.centroCusto !== undefined && typeof corpo.centroCusto !== "string") return erro(400, "centroCusto deve ser texto.");
 
   const kit = corpo.kit.trim(), qtd = corpo.quantidade, cirurgia = corpo.cirurgia.trim(), paciente = texto(corpo.paciente);
   let cc = texto(corpo.centroCusto);
@@ -298,7 +303,7 @@ export function requisitarKit(E, filial, corpo, hoje) {
   if (!Number.isInteger(qtd)) return erro(422, "A quantidade de kits deve ser um numero inteiro.");
   if (qtd > MAX_KITS) return erro(422, `A quantidade de kits passa do limite (${MAX_KITS}).`);
   if (cirurgia.length > TAM_CIRURGIA) return erro(422, `O numero da cirurgia passa de ${TAM_CIRURGIA} caracteres.`);
-  const k = E.kits[kit];
+  const k = existe(E.kits, kit) && E.kits[kit];
   if (!k) return erro(422, `Kit ${kit} nao encontrado.`);
   if (k.bloq) return erro(422, `Kit ${kit} esta bloqueado.`);
   if (paciente && !(E.pacientes || []).some(p => p.prontuario === paciente)) return erro(422, `Paciente ${paciente} nao encontrado.`);
@@ -385,7 +390,7 @@ export const rotas = [
     fn: ({ E, filial, query, hoje }) => {
       const cod = texto(query.produto);
       if (!cod) return erro(400, "Informe o produto (parametro produto).");
-      const p = E.produtos[cod];
+      const p = existe(E.produtos, cod) && E.produtos[cod];
       if (!p) return erro(404, `Produto ${cod} nao encontrado.`);
       const local = texto(query.local) || p.local;
       const mesmoLocal = local === p.local; // a demonstração tem um armazém por produto
@@ -439,12 +444,16 @@ export const rotas = [
     fn: ctx => {
       const { E, filial, corpo, hoje } = ctx;
       if (!ehObjeto(corpo)) return erro(400, "Corpo da requisicao nao eh um JSON valido.");
+      for (const k of ["centroCusto", "projeto", "observacao"])
+        if (corpo[k] !== undefined && typeof corpo[k] !== "string") return erro(400, `${k} deve ser texto.`);
       const cc = texto(corpo.centroCusto), projeto = texto(corpo.projeto);
       const erroCC = validaCC(E, filial, cc);
       if (erroCC) return erro(422, erroCC);
+      if (texto(corpo.observacao).length > TAM_OBSERVACAO) return erro(422, `A observacao passa de ${TAM_OBSERVACAO} caracteres.`);
       if (projeto) {
-        const prj = (E.projetos || []).find(p => p.codigo === projeto);
-        if (!prj) return erro(422, `Projeto ${projeto} nao encontrado.`);
+        // O projeto é de uma unidade (a faculdade): outra unidade não gasta a verba dele com o estoque dela
+        const prj = (E.projetos || []).find(p => p.codigo === projeto && p.filial === filial);
+        if (!prj) return erro(422, `Projeto ${projeto} nao encontrado nesta unidade.`);
         if (prj.status !== "ativo") return erro(422, `Projeto ${projeto} nao esta ativo.`);
       }
       const plano = planejarItens(E, filial, corpo.itens, hoje);
@@ -464,7 +473,7 @@ export const rotas = [
       const { E, filial, corpo, hoje } = ctx;
       if (!ehObjeto(corpo)) return erro(400, "Corpo da requisicao nao eh um JSON valido.");
       const destino = texto(corpo.destino);
-      if (!E.filiais[destino]) return erro(422, `Unidade de destino ${destino} nao existe.`);
+      if (!existe(E.filiais, destino)) return erro(422, `Unidade de destino ${destino} nao existe.`);
       if (destino === filial) return erro(422, "A unidade de destino deve ser diferente da de origem.");
       const plano = planejarItens(E, filial, corpo.itens, hoje);
       if (plano.erro) return plano.erro;

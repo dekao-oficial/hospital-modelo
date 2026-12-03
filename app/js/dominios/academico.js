@@ -493,7 +493,8 @@ export const rotas = [
   },
   {
     rota: "GET /api/hm/v1/projetos",
-    papeis: ["academico", "financeiro"],
+    // assistencial e farmacia leem: a requisicao avulsa da unidade 04 pode debitar o material num projeto
+    papeis: ["academico", "financeiro", "assistencial", "farmacia"],
     descricao: "Projetos de pesquisa com consumo de materiais (SD3), percentual da verba usada e situacao",
     fn: ({ E, hoje }) => {
       const projetos = E.projetos.map(p => resumoProjeto(E, p, hoje));

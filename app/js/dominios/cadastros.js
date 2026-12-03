@@ -110,14 +110,18 @@ export function semente(E) {
 
 // ---------- Funções comuns (outros domínios importam daqui) ----------
 
-export const produto = (E, cod) => E.produtos[cod];
-export const descCC = (E, filial, cod) => (E.ccs[filial] && E.ccs[filial][cod] ? E.ccs[filial][cod].desc : "");
+// Código vindo do pedido (produto, kit, fornecedor, unidade): só vale se for chave PRÓPRIA do cadastro.
+// Sem isso "constructor", "toString" ou "__proto__" achariam coisas do Object.prototype.
+export const existe = (colecao, cod) => typeof cod === "string" && !!colecao && Object.hasOwn(colecao, cod);
+
+export const produto = (E, cod) => (existe(E.produtos, cod) ? E.produtos[cod] : undefined);
+export const descCC = (E, filial, cod) => (existe(E.ccs[filial], cod) ? E.ccs[filial][cod].desc : "");
 
 // U_HMVLDCC: o centro de custo pode receber lançamento NESTA unidade?
 // Mensagens sem acento, iguais às do fonte ADVPL.
 export function validaCC(E, filial, cod) {
   if (!cod) return "Informe o centro de custo do setor.";
-  const c = E.ccs[filial] && E.ccs[filial][cod];
+  const c = existe(E.ccs[filial], cod) && E.ccs[filial][cod];
   if (!c) return `Centro de custo ${cod} nao existe.`;
   if (c.classe !== "2") return `Centro de custo ${cod} eh sintetico (agrupador). Use um centro de custo analitico.`;
   if (c.bloq) return `Centro de custo ${cod} esta bloqueado.`;

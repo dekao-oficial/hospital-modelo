@@ -4,14 +4,14 @@
  * alçada de aprovação e MATA121 (pedido). A nota de entrada fica na tela Recebimento.
  */
 import { esc, br, num, moeda, chip, kpis, tabela, cartao, campo, selecao, area, botao, lerFormulario, vazio } from "../ui.js";
-import { montarAbas, opcoesProdutos, opcoesCC, opcoesFornecedores, blocoItens, ligarItens, lerItens, comBotao, mostrarResultado, carregar } from "./comum.js";
+import { montarAbas, opcoesProdutos, opcoesCC, opcoesFornecedores, blocoItens, ligarItens, lerItens, comBotao, mostrarResultado, carregar, deuCerto } from "./comum.js";
 
 const API = "/api/hm/v1";
 const PODE_SOLICITAR = ["suprimentos", "farmacia", "assistencial", "academico"];
 const PODE_SUGERIR = ["suprimentos", "farmacia"];
 const PODE_COMPRAR = ["suprimentos"]; // aprovar, reprovar e gerar pedido (a Gestão passa em tudo)
 
-const PERFIL = { gestor: "Gestão", suprimentos: "Compras", farmacia: "Farmácia", assistencial: "Assistencial", academico: "Acadêmico", financeiro: "Financeiro" };
+const PERFIL = { gestor: "Gestão", suprimentos: "Suprimentos", farmacia: "Farmácia", assistencial: "Assistencial", academico: "Acadêmico", financeiro: "Financeiro" };
 const SITUACAO_SC = { aberta: ["aguardando aprovação", "atencao"], aprovada: ["aprovada", "ok"], reprovada: ["reprovada", "critico"], atendida: ["virou pedido", "info"] };
 const SITUACAO_PC = { aberto: ["aberto", "info"], parcial: ["entrega parcial", "atencao"], atendido: ["recebido", "ok"] };
 
@@ -76,7 +76,7 @@ async function solicitacoes(el, app) {
     const abertas = d.solicitacoes.filter(s => s.status === "aberta");
     const aprovadas = d.solicitacoes.filter(s => s.status === "aprovada").length;
     alvo.innerHTML = (st.value ? "" : kpis([
-      { rotulo: "Aguardando aprovação", valor: abertas.length, tom: abertas.length ? "atencao" : "ok", link: "#/compras/aprovar" },
+      { rotulo: "Aguardando aprovação", valor: abertas.length, tom: abertas.length ? "atencao" : "ok", link: app.pode(PODE_COMPRAR) ? "#/compras/aprovar" : undefined },
       { rotulo: "Valor aguardando", valor: abertas.reduce((s, x) => s + x.valor, 0), formato: "moeda" },
       { rotulo: "Aprovadas sem pedido", valor: aprovadas, tom: aprovadas ? "atencao" : "", link: "#/compras/pedidos" }
     ])) + tabela({ vazio: "Nenhuma solicitação encontrada.", legenda: `${d.solicitacoes.length} solicitação(ões) · alçada de Compras: ${moeda(d.alcada)}`, colunas: [
@@ -134,7 +134,7 @@ async function nova(el, app) {
       const corpo = { centroCusto: v.centroCusto, itens: lerItens(f), observacao: v.observacao };
       const r = await app.chamar("POST", `${API}/solicitacoes`, corpo);
       mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/solicitacoes`, corpo, r, titulo: `Solicitação ${r.corpo.numero || ""}`, sucesso: c => resumoGravada(c, app) });
-      if (r.status === 201) app.toast(`Solicitação ${r.corpo.numero} enviada para aprovação`);
+      if (deuCerto(r)) app.toast(`Solicitação ${r.corpo.numero} enviada para aprovação`);
     });
   });
 
@@ -150,7 +150,7 @@ async function nova(el, app) {
     }
     const r = await app.chamar("POST", `${API}/solicitacoes/sugestao`);
     mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/solicitacoes/sugestao`, r, titulo: `Solicitação ${r.corpo.numero || ""} (ponto de pedido)`, sucesso: c => resumoGravada(c, app) });
-    if (r.status === 201) {
+    if (deuCerto(r)) {
       app.toast(`Solicitação ${r.corpo.numero} sugerida pelo ponto de pedido`);
       const nova = await app.chamar("GET", `${API}/solicitacoes/sugestao`);
       if (nova.status === 200) el.querySelector("#previa").innerHTML = cartaoPrevia(nova.corpo);
@@ -192,7 +192,7 @@ async function aprovar(el, app) {
       mostrarResultado(res, { metodo: "POST", caminho, corpo, r, titulo: `Solicitação ${numero} ${aprova ? "aprovada" : "reprovada"}`,
         tituloErro: `Solicitação ${numero}: não gravou`,
         sucesso: () => aprova && app.pode(PODE_COMPRAR) ? `<div class="acoes"><a class="go" href="#/compras/pedidos">Gerar pedido de compra</a></div>` : "" });
-      if (r.status === 201) { app.toast(`Solicitação ${numero} ${aprova ? "aprovada" : "reprovada"}`); await desenhar(); }
+      if (deuCerto(r)) { app.toast(`Solicitação ${numero} ${aprova ? "aprovada" : "reprovada"}`); await desenhar(); }
     });
   });
   await desenhar();
@@ -249,7 +249,7 @@ async function formPedido(wrap, alvo, app, depois) {
         mostrarResultado(alvo, { metodo: "POST", caminho: `${API}/pedidos`, corpo, r, titulo: `Pedido de compra ${r.corpo.numero || ""}`,
           sucesso: c => `<p>${esc(c.nomeFornecedor)} · entrega prevista em <b>${br(c.entrega)}</b> · ${moeda(c.valor)}</p>${tabelaPC(c.itens)}` +
             (app.pode(["suprimentos", "farmacia"]) ? `<div class="acoes"><a class="go" href="#/recebimento/pendentes">Ver em Recebimento</a></div>` : "") });
-        if (r.status === 201) { app.toast(`Pedido ${r.corpo.numero} gravado`); await desenhar(); await depois(); }
+        if (deuCerto(r)) { app.toast(`Pedido ${r.corpo.numero} gravado`); await desenhar(); await depois(); }
       });
     });
   });
