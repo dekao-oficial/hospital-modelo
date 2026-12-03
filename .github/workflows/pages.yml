@@ -1,0 +1,49 @@
+# Publica o app no GitHub Pages (modo demonstracao: as regras rodam no navegador).
+# So vao para o site os arquivos do app; fontes, testes e a API simulada ficam de fora.
+name: Publicar app
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Testes antes de publicar
+        working-directory: app
+        run: npm test
+      - name: Separar os arquivos do site
+        run: |
+          mkdir -p _site/icons
+          cp app/index.html app/regras.js app/manifest.webmanifest app/sw.js _site/
+          cp app/icons/icon.svg app/icons/icon-192.png app/icons/icon-512.png _site/icons/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

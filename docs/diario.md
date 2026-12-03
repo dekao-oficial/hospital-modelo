@@ -4,6 +4,33 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ---
 
+## 03/12/2026 (qui)
+
+### Sprint 7: app rodando
+- **O quê:**
+  - [app/](../app/): app de celular (PWA) que roda em modo demonstração ou chamando a API por HTTP, sem mudar as telas;
+  - [API simulada](../app/api-simulada/server.js) em Node, sem dependências, com o mesmo contrato da API TLPP;
+  - 16 testes automáticos e um [verificador dos fontes ADVPL](../ferramentas/verifica-fontes.js), rodando no GitHub Actions;
+  - publicação no GitHub Pages; tudo explicado em [06-app.md](06-app.md).
+- **Fontes alinhados ao app:**
+  - `U_HMRQKIT` devolve também o detalhe do que saiu (produto, lote, validade, quantidade);
+  - a API devolve `itens` no POST, `pontoPedido` no GET de saldo e ganhou o `GET /api/hm/v1/alertas`;
+  - as consultas de alerta saíram do job para a HMESTLIB (`U_HMALEMIN`, `U_HMALEVEN`): o job e a API usam as mesmas.
+- **Revisão de código** (nenhum erro grave; o que foi corrigido):
+  - TM 999 (movimento automático) não conta mais como consumo nem como TM de requisição;
+  - validade do lote comparada com a data de hoje, não com a data-base (que pode estar no passado);
+  - quantidade arredondada com `Round`: 0,1 × 3 não deixa mais "falta de quase zero";
+  - texto maior que o campo é recusado antes do `PadR` (que cortaria "0000012" em "000001");
+  - quantidade de kits inteira e até 999 (tamanho do `ZZ3_QTDKIT`);
+  - trava `LockByName` para duas gravações simultâneas não pegarem o mesmo `D3_DOC`;
+  - linha nova no grid, na alteração, começa sem descrição (`IsInserted`);
+  - `SchedDef` com `"PARAMDEF"`, como no exemplo oficial;
+  - remetente do e-mail cai para a conta quando o `MV_RELFROM` está em branco;
+  - alerta de ponto de pedido começa pela SB1: material que nunca teve entrada também avisa;
+  - nome de Static Function com no máximo 10 caracteres.
+- **Guia de estudo:** 8 sprints concluídas, 80 perguntas de treino; banco de perguntas com 55.
+- **Por quê:** "é assim que eu implementaria" fica mais forte quando dá para abrir no celular e ver funcionando.
+
 ## 02/12/2026 (qua)
 
 ### Sprint 6: defesa

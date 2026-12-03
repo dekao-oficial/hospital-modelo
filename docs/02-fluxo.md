@@ -33,8 +33,10 @@ flowchart LR
     SD3 --> REL[HMEST003<br/>consumo por centro de custo]
     G[GET /saldo] --> SB2
     G --> L
-    J[HMEST004<br/>job diário] --> SB2
-    J --> SB8
+    J[HMEST004<br/>job diário] --> AL[U_HMALEMIN e U_HMALEVEN<br/>consultas de alerta]
+    GA[GET /alertas<br/>app] --> AL
+    AL --> SB2
+    AL --> SB8
     J --> MAIL[/e-mail para<br/>quem compra/]
 ```
 
@@ -90,3 +92,18 @@ flowchart TD
 ```
 
 Rodar duas vezes não causa efeito colateral: o job só **lê** e **avisa**. Não grava nada e não gera compra.
+
+## 4. O app e de onde vêm os dados
+
+```mermaid
+flowchart LR
+    APP[app no celular<br/>index.html] --> AD{{chamar<br/>adaptador}}
+    AD -->|modo demonstração| RJ[regras.js<br/>no próprio aparelho]
+    AD -->|modo API: HTTP| API[API simulada<br/>Node, mesmo contrato]
+    AD -->|modo API: HTTP| PR[REST do Protheus<br/>HMESTAPI.tlpp]
+    API --> RJ2[regras.js<br/>no servidor]
+    PR --> R2{{U_HMRQKIT<br/>U_HMLOTES<br/>U_HMALEMIN/VEN}}
+```
+
+As telas só conhecem a resposta `{status, corpo}`: não sabem se ela veio do aparelho, da simulação ou do Protheus.
+Detalhes em [06-app.md](06-app.md).

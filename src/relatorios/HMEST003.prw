@@ -70,7 +70,10 @@ Le os dados e imprime. O TReport chama este bloco quando o usuario confirma.
 Static Function HMEST03Prt(oReport)
     Local oSection  := oReport:Section(1)
     Local cAliasQry := GetNextAlias()
-    Local cTMSaida  := "500"   // TM acima de 500 = saida (SF5)
+    // Saida manual = TM de 501 a 998 (SF5). O 999 fica de fora: eh o TM reservado dos
+    // movimentos automaticos (transferencia entre armazens, consumo de OP), que nao sao consumo do setor.
+    Local cTMDe     := "501"
+    Local cTMAte    := "998"
 
     // BeginQuery/EndQuery: a secao passa a ler direto do alias da query
     oSection:BeginQuery()
@@ -95,7 +98,7 @@ Static Function HMEST03Prt(oReport)
          WHERE SD3.D3_FILIAL  = %xfilial:SD3%
            AND SD3.D3_EMISSAO BETWEEN %exp:DToS(MV_PAR01)% AND %exp:DToS(MV_PAR02)%
            AND SD3.D3_CC      BETWEEN %exp:MV_PAR03% AND %exp:MV_PAR04%
-           AND SD3.D3_TM      > %exp:cTMSaida%
+           AND SD3.D3_TM      BETWEEN %exp:cTMDe% AND %exp:cTMAte%
            AND SD3.D3_ESTORNO <> 'S'
            AND SD3.%notDel%
          GROUP BY SD3.D3_CC, CTT.CTT_DESC01, SD3.D3_COD, SB1.B1_DESC, SB1.B1_UM

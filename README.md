@@ -8,6 +8,10 @@
 >
 > É assim que eu implementaria.
 
+[![Qualidade](https://github.com/dekao-oficial/hospital-modelo/actions/workflows/qualidade.yml/badge.svg)](https://github.com/dekao-oficial/hospital-modelo/actions/workflows/qualidade.yml)
+
+**Ver o app rodando:** https://dekao-oficial.github.io/hospital-modelo/ (abre no celular; dados simulados). Como rodar e o contrato da API: [docs/06-app.md](docs/06-app.md).
+
 ## O problema
 
 Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de um jeito, o estoque é baixado no centro de custo errado, ninguém enxerga o consumo por setor e o material acaba sem aviso.
@@ -23,8 +27,7 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 | 5 | Relatório de consumo por setor/centro de custo (TReport + BeginSql) | [src/relatorios/HMEST003.prw](src/relatorios/HMEST003.prw) | ✅ |
 | 6 | API REST em TLPP: saldo de material e registro de requisição | [src/api/HMESTAPI.tlpp](src/api/HMESTAPI.tlpp) | ✅ |
 | 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | [src/jobs/HMEST004.prw](src/jobs/HMEST004.prw) | ✅ |
-
-| 8 | App de celular em modo demonstração (dados simulados, mesmas regras da API) | [app/index.html](app/index.html) | ✅ |
+| 8 | App de celular (PWA) + API simulada com o mesmo contrato da API TLPP | [app/](app/) · [docs/06-app.md](docs/06-app.md) | ✅ |
 
 ## Por onde começar
 
@@ -41,13 +44,20 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 
 ```
 ├── README.md
-├── app/                          app de celular em modo demonstração
+├── .github/workflows/            CI (testes + verificador) e publicação no GitHub Pages
+├── app/                          app de celular (PWA)
+│   ├── regras.js                 regras do app (as mesmas dos fontes)
+│   ├── api-simulada/             API em Node com o mesmo contrato da HMESTAPI
+│   └── testes/                   node --test
+├── ferramentas/
+│   └── verifica-fontes.js        confere boas práticas nos fontes ADVPL/TLPP
 ├── docs/                         documentação do projeto
 │   ├── 01-dicionario-dados.md    tabelas, campos, índices, compartilhamento
 │   ├── 02-fluxo.md               diagrama do fluxo de ponta a ponta
 │   ├── 03-decisoes.md            decisões de projeto (padrão × customização)
 │   ├── 04-fontes-tdn.md          link do TDN de cada função usada
 │   ├── 05-pendencias.md          TODOs: o que confirmar primeiro num ambiente
+│   ├── 06-app.md                 app, API simulada, contrato e CI
 │   └── diario.md                 diário de bordo (resumo de cada etapa)
 └── src/
     ├── cadastros/                MVC
@@ -67,5 +77,6 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 - **Busca em tabela** sempre com `xFilial()`; área salva e restaurada com `GetArea()`/`RestArea()`.
 - **`RecLock`** sempre fechado com `MsUnlock`.
 - **Queries** sempre com `%notDel%` e `%xfilial%`.
+- **Conferência automática:** o [verificador](ferramentas/verifica-fontes.js) roda a cada push e confere estas regras no que dá para conferir sem compilar.
 - **Tabelas do cliente** começam com `Z`; **campos do cliente em tabela padrão** levam `_X` (ex.: `B1_XCAMPO`).
   Neste projeto **não** criei campos em tabelas padrão: a ZZ3 se liga à SD3 pelo número do documento (`ZZ3_DOC` = `D3_DOC`), e a tabela padrão fica intocada.

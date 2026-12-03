@@ -186,7 +186,7 @@ Todos podem ser alterados pelo cliente via SXG.
 |---|---|---|---|
 | `RpcSetEnv` | ✅ | Não chamar quando o ambiente já está aberto (Schedule com SchedDef, REST) | [p. 6814927](https://tdn.totvs.com/pages/viewpage.action?pageId=6814927) |
 | `RpcSetType(3)` | 🟡 | Só em exemplos, com o comentário "não consome licenças" | [p. 793194716](https://tdn.totvs.com/pages/viewpage.action?pageId=793194716) |
-| `SchedDef` | ✅ | {"P" ou "R", pergunte, alias, ordem, título...}; com SchedDef o ambiente já vem pronto | [p. 36800166](https://tdn.totvs.com/pages/viewpage.action?pageId=36800166) · [p. 271167961](https://tdn.totvs.com/pages/viewpage.action?pageId=271167961) |
+| `SchedDef` | ✅ | {"P" ou "R", pergunte, alias, ordem, título...}; com SchedDef o ambiente já vem pronto. Sem perguntas, o exemplo oficial passa `"PARAMDEF"` na posição 2 | [p. 36800166](https://tdn.totvs.com/pages/viewpage.action?pageId=36800166) · [p. 271167961](https://tdn.totvs.com/pages/viewpage.action?pageId=271167961) |
 | Jobs no appserver.ini | ✅ | `[OnStart] Jobs=`, seção com `Main=` e `Environment=`, `RefreshRate` | [p. 6064859](https://tdn.totvs.com/pages/viewpage.action?pageId=6064859) |
 | `LockByName` / `UnLockByName` | ✅ | | [p. 6814894](https://tdn.totvs.com/pages/viewpage.action?pageId=6814894) · [p. 6814897](https://tdn.totvs.com/pages/viewpage.action?pageId=6814897) |
 | `FWLogMsg` | ✅ | Substitui o ConOut | [p. 161352574](https://tdn.totvs.com/pages/viewpage.action?pageId=161352574) |
@@ -201,3 +201,19 @@ Todos podem ser alterados pelo cliente via SXG.
 | `LockByName(cNome, lEmpresa, lFilial)` | ✅ | Libera com UnLockByName e os mesmos parâmetros | [p. 6814894](https://tdn.totvs.com/pages/viewpage.action?pageId=6814894) |
 | TMailManager: `Init`, `SetSMTPTimeout`, `SmtpConnect`, `SMTPAuth`, `SmtpDisconnect` | ✅ | Init(servidor POP/IMAP, servidor SMTP, conta, senha, porta POP, porta SMTP); para só enviar, o primeiro vai vazio. Todos devolvem 0 quando dá certo | [p. 89621231](https://tdn.totvs.com/pages/viewpage.action?pageId=89621231) · [p. 89621261](https://tdn.totvs.com/pages/viewpage.action?pageId=89621261) · [p. 89621240](https://tdn.totvs.com/pages/viewpage.action?pageId=89621240) · [p. 89621611](https://tdn.totvs.com/pages/viewpage.action?pageId=89621611) · [p. 89621243](https://tdn.totvs.com/pages/viewpage.action?pageId=89621243) |
 | TMailMessage: `Clear`, `Send(oServer)` | ✅ | Send devolve 0 quando dá certo | [p. 85164060](https://tdn.totvs.com/pages/viewpage.action?pageId=85164060) · [p. 89620724](https://tdn.totvs.com/pages/viewpage.action?pageId=89620724) |
+
+## Sprint 7: app rodando e revisão de código (conferido em 03/12/2026)
+
+Nesta sprint o TDN recusou leitura automática (HTTP 403). O que está abaixo foi conferido pelos trechos das páginas que aparecem na busca, com o endereço de cada uma. Vale abrir no navegador para ler inteiro.
+
+| Item | Status | O que a página diz | Fonte |
+|---|---|---|---|
+| `Round(nValor, nCasas)` | ✅ | Arredonda para o número de casas; o TDN recomenda Round/NoRound por causa da precisão de ponto flutuante | [Round](https://tdn.totvs.com/x/64Zc) · [ponto flutuante](https://tdn.totvs.com/x/2INc) |
+| `FWFormGridModel:IsInserted([nLinha])` | ✅ | "Verifica se uma linha é nova no grid" (criada por AddLine); sem parâmetro, a linha atual | [FWFormGridModel](https://tdn.totvs.com/display/framework/FWFormGridModel) |
+| `SchedDef` com `"PARAMDEF"` | ✅ | Comentário do exemplo oficial: sem pergunte, passar ParamDef | [p. 36800166](https://tdn.totvs.com/pages/viewpage.action?pageId=36800166) |
+| `TamSX3(cCampo)` [1] tamanho, [2] decimais | 🟡 | Sem página própria; exemplo oficial monta o aHeader com [1], [2] e [3] | [p. 6087616](https://tdn.totvs.com/pages/releaseview.action?pageId=6087616) |
+| `LockByName` para serializar o `D3_DOC` | ✅ | Mesma função do job (Sprint 5) | [p. 6814894](https://tdn.totvs.com/pages/viewpage.action?pageId=6814894) |
+| TM 999 = movimento automático | 🟡 | Usado pelo padrão em transferências e consumo de OP; por isso o relatório e a requisição aceitam só 501 a 998 | revisão de código; conferir no SF5 do ambiente |
+| `COALESCE` no `LEFT JOIN` | ✅ | SQL padrão (SQL Server, Oracle, PostgreSQL); não é função do Protheus | |
+| Como a MATA241 trata `D3_DOC` repetido | ❌ | `TODO` | |
+

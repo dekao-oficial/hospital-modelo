@@ -1,0 +1,13 @@
+{
+  "name": "hospital-modelo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App de celular do Hospital Modelo e API simulada com o mesmo contrato da API TLPP",
+  "scripts": {
+    "start": "node api-simulada/server.js",
+    "test": "node --test \"testes/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

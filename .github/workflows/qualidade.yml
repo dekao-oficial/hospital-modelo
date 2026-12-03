@@ -1,0 +1,25 @@
+# Roda a cada push e pull request: testes do app e da API simulada + verificador dos fontes ADVPL/TLPP.
+name: Qualidade
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Fontes ADVPL/TLPP (ASCII, EndSql, %notDel%, %xfilial%, pares de trava...)
+        run: node ferramentas/verifica-fontes.js
+      - name: Testes do app e da API simulada
+        working-directory: app
+        run: npm test

@@ -48,14 +48,17 @@ Se qualquer parte da gravacao falhar, nada fica gravado.
 @param  nQtdKit    quantos kits
 @param  cCC        centro de custo; vazio = usa o do kit (ZZ1_CC)
 @param  cCirurgia  numero da cirurgia (vem do sistema assistencial)
-@return aRet       {lOk, cNumZZ3, cDocSD3, cMsg}
+@return aRet       {lOk, cNumZZ3, cDocSD3, cMsg, aDet}
+                   aDet = o que saiu, linha a linha: {{cProduto, cLocal, cLote, dValidade, nQtd}, ...}
+                   (a API devolve isso ao app, para o enfermeiro ver qual lote pegar)
 /*/
 User Function HMRQKIT(cKit, nQtdKit, cCC, cCirurgia)
     // Guarda as areas que esta funcao mexe; a area atual (GetArea) fica em primeiro
     // porque sera devolvida por ultimo.
     Local aAreas := {GetArea(), ZZ1->(GetArea()), ZZ2->(GetArea()), SB1->(GetArea()), SB2->(GetArea())}
-    Local aRet   := {.F., "", "", ""}
+    Local aRet   := {.F., "", "", "", {}}
     Local aItens := {}    // linhas que vao para a MATA241
+    Local aDet   := {}    // as mesmas linhas, num formato simples para quem chamou
     Local aVldCC := {}
     Local cMsg   := ""    // vazio = tudo certo ate aqui
     Local nI     := 0
@@ -65,16 +68,27 @@ User Function HMRQKIT(cKit, nQtdKit, cCC, cCirurgia)
     Default cCC       := ""
     Default cCirurgia := ""
 
-    // Chaves com o tamanho exato do campo (DbSeek com chave curta acha o primeiro que COMECA igual)
-    cKit      := PadR(cKit, TamSX3("ZZ1_COD")[1])
-    cCirurgia := PadR(cCirurgia, TamSX3("ZZ3_CIRURG")[1])
-
     // ---- 1. Validacoes de entrada ----
+    // O texto maior que o campo eh RECUSADO antes do PadR: o PadR cortaria "0000012" em "000001"
+    // e a requisicao sairia para o kit errado.
+    // O limite de 999 kits vem do campo ZZ3_QTDKIT (N 3); fracao de kit nao existe.
     If nQtdKit <= 0
         cMsg := "Informe a quantidade de kits (maior que zero)."
+    ElseIf nQtdKit <> Int(nQtdKit)
+        cMsg := "A quantidade de kits deve ser um numero inteiro."
+    ElseIf nQtdKit > 999
+        cMsg := "A quantidade de kits passa do limite (999)."
     ElseIf Empty(cCirurgia)
         cMsg := "Informe o numero da cirurgia."
+    ElseIf Len(AllTrim(cCirurgia)) > TamSX3("ZZ3_CIRURG")[1]
+        cMsg := "O numero da cirurgia passa de " + cValToChar(TamSX3("ZZ3_CIRURG")[1]) + " caracteres."
+    ElseIf Len(AllTrim(cKit)) > TamSX3("ZZ1_COD")[1]
+        cMsg := "Kit " + AllTrim(cKit) + " nao encontrado."
     Else
+        // Chaves com o tamanho exato do campo (DbSeek com chave curta acha o primeiro que COMECA igual)
+        cKit      := PadR(AllTrim(cKit), TamSX3("ZZ1_COD")[1])
+        cCirurgia := PadR(AllTrim(cCirurgia), TamSX3("ZZ3_CIRURG")[1])
+
         ZZ1->(DbSetOrder(1))   // ZZ1_FILIAL + ZZ1_COD
         If !ZZ1->(DbSeek(xFilial("ZZ1") + cKit))
             cMsg := "Kit " + AllTrim(cKit) + " nao encontrado."
@@ -84,22 +98,28 @@ User Function HMRQKIT(cKit, nQtdKit, cCC, cCirurgia)
             If Empty(cCC)
                 cCC := ZZ1->ZZ1_CC   // centro de custo padrao do kit
             EndIf
-            cCC    := PadR(cCC, TamSX3("D3_CC")[1])
-            aVldCC := U_HMVLDCC(cCC)   // a mesma regra do ponto de entrada MT241TOK
+            aVldCC := U_HMVLDCC(cCC)   // a mesma regra do ponto de entrada MT241TOK (confere tambem o tamanho)
             If !aVldCC[1]
                 cMsg := aVldCC[2]
+            Else
+                cCC := PadR(AllTrim(cCC), TamSX3("D3_CC")[1])
             EndIf
         EndIf
     EndIf
 
     // ---- 2 a 4. Explosao do kit, FEFO e saldo ----
     If Empty(cMsg)
-        cMsg := HMEST02Itn(cKit, nQtdKit, aItens)   // array vai por referencia: a funcao preenche aItens
+        cMsg := HMEST02Itn(cKit, nQtdKit, aItens, aDet)   // arrays vao por referencia: a funcao preenche os dois
     EndIf
 
     // ---- 5. Gravacao ----
     If Empty(cMsg)
         aRet := HMEST02Grv(cKit, nQtdKit, cCC, cCirurgia, aItens)
+        If aRet[1]
+            AAdd(aRet, aDet)   // 5o elemento: o detalhe do que saiu
+        Else
+            AAdd(aRet, {})
+        EndIf
     Else
         aRet[4] := cMsg
     EndIf
@@ -118,12 +138,14 @@ Nao para na primeira falta: junta todas, para a farmacia resolver de uma vez.
 @param  cKit     codigo do kit (ZZ1 ja validada)
 @param  nQtdKit  quantos kits
 @param  aItens   (saida) linhas da MATA241
+@param  aDet     (saida) as mesmas linhas: {cProduto, cLocal, cLote, dValidade, nQtd}
 @return cMsg     vazio = tudo certo; senao, o motivo
 /*/
-Static Function HMEST02Itn(cKit, nQtdKit, aItens)
+Static Function HMEST02Itn(cKit, nQtdKit, aItens, aDet)
     Local cMsg    := ""
     Local cFaltas := ""
     Local lRastro := SuperGetMV("MV_RASTRO", .F., "N") == "S"   // rastreabilidade ligada no ambiente?
+    Local nDec    := TamSX3("D3_QUANT")[2]   // casas decimais da quantidade na SD3
     Local nQtd    := 0     // quanto ainda falta atender deste material
     Local nUsar   := 0     // quanto sai do lote da vez
     Local nDispon := 0
@@ -137,7 +159,9 @@ Static Function HMEST02Itn(cKit, nQtdKit, aItens)
 
     // Percorre os itens do kit enquanto for o mesmo kit e nao houver erro de cadastro
     While Empty(cMsg) .And. !ZZ2->(Eof()) .And. ZZ2->(ZZ2_FILIAL + ZZ2_COD) == xFilial("ZZ2") + cKit
-        nQtd := ZZ2->ZZ2_QUANT * nQtdKit
+        // Round: numero com casas decimais eh guardado em binario e a conta pode deixar "sobra"
+        // (0.1 * 3 = 0.30000000000000004). Sem arredondar, sobraria uma falta de quase zero.
+        nQtd := Round(ZZ2->ZZ2_QUANT * nQtdKit, nDec)
 
         If !SB1->(DbSeek(xFilial("SB1") + ZZ2->ZZ2_PRODUT))
             cMsg := "Material " + AllTrim(ZZ2->ZZ2_PRODUT) + " do kit nao existe no cadastro de produtos."
@@ -153,7 +177,8 @@ Static Function HMEST02Itn(cKit, nQtdKit, aItens)
                 If nQtd > 0
                     nUsar := Min(nQtd, aLotes[nL][3])   // tudo o que falta ou tudo o que o lote tem
                     AAdd(aItens, HMEST02Lin(ZZ2->ZZ2_PRODUT, SB1->B1_UM, ZZ2->ZZ2_LOCAL, nUsar, aLotes[nL][1]))
-                    nQtd -= nUsar
+                    AAdd(aDet, {ZZ2->ZZ2_PRODUT, ZZ2->ZZ2_LOCAL, aLotes[nL][1], aLotes[nL][2], nUsar})
+                    nQtd := Round(nQtd - nUsar, nDec)
                 EndIf
             Next nL
             If nQtd > 0
@@ -173,6 +198,7 @@ Static Function HMEST02Itn(cKit, nQtdKit, aItens)
                            ": pede " + cValToChar(nQtd) + ", disponivel " + cValToChar(nDispon) + CRLF
             Else
                 AAdd(aItens, HMEST02Lin(ZZ2->ZZ2_PRODUT, SB1->B1_UM, ZZ2->ZZ2_LOCAL, nQtd, ""))
+                AAdd(aDet, {ZZ2->ZZ2_PRODUT, ZZ2->ZZ2_LOCAL, "", CToD(""), nQtd})   // CToD("") = data vazia
             EndIf
         EndIf
 
@@ -227,8 +253,15 @@ Static Function HMEST02Grv(cKit, nQtdKit, cCC, cCirurgia, aItens)
     Private lMsHelpAuto    := .T.   // mensagens de Help vao para o log, sem abrir tela
     Private lAutoErrNoFile := .T.   // log em memoria (GetAutoGRLog), sem gravar arquivo
 
-    If cTM <= "500"
+    // 999 tambem eh "maior que 500", mas eh o TM reservado dos movimentos automaticos
+    // (transferencia, consumo de OP): nao serve para requisicao manual.
+    If cTM < "501" .Or. cTM > "998"
         aRet[4] := "Parametro ES_HMTMREQ (" + cTM + ") nao eh um tipo de movimento de saida (501 a 998)."
+    ElseIf !LockByName("HMRQKIT_DOC", .T., .T.)
+        // NextNumero so LE o proximo D3_DOC; nao reserva. Duas gravacoes ao mesmo tempo (tela + API)
+        // pegariam o mesmo documento. A trava faz uma esperar a outra terminar.
+        // TODO: confirmar no TDN como a MATA241 trata D3_DOC repetido (a tela padrao nao usa esta trava).
+        aRet[4] := "Outra requisicao esta sendo gravada agora nesta filial. Tente de novo em alguns segundos."
     Else
         cNum := GetSXENum("ZZ3", "ZZ3_NUM")           // RESERVA o numero da requisicao
         cDoc := NextNumero("SD3", 2, "D3_DOC", .T.)   // proximo documento da SD3 (exemplo oficial da MATA241)
@@ -260,6 +293,8 @@ Static Function HMEST02Grv(cKit, nQtdKit, cCC, cCirurgia, aItens)
                 ZZ3->ZZ3_DOC    := cDoc          // liga a ZZ3 ao documento da SD3
             ZZ3->(MsUnlock())
         End Transaction
+
+        UnLockByName("HMRQKIT_DOC", .T., .T.)   // so depois do commit: ai o D3_DOC ja esta no banco
 
         If lMsErroAuto
             RollBackSX8()   // devolve o numero reservado da ZZ3: nao fica buraco na sequencia

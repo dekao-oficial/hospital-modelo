@@ -31,13 +31,13 @@ User Function HMEST004()
 Return Nil
 
 /*/{Protheus.doc} SchedDef
-Diz ao Schedule como tratar este fonte.
-[1] "P" = processo (nao eh relatorio); [2] grupo de perguntas do SX1 (este job nao tem).
-As posicoes 3 a 5 sao so para relatorio.
-TODO: confirmar no TDN se o grupo de perguntas pode ir vazio.
+Diz ao Schedule como tratar este fonte (TDN, pageId 36800166):
+[1] "P" = processo ("R" seria relatorio);
+[2] grupo de perguntas do SX1: sem perguntas, o exemplo oficial manda passar "PARAMDEF";
+[3] alias, [4] ordens e [5] titulo: so para relatorio, vao vazios.
 /*/
 Static Function SchedDef()
-Return {"P", ""}
+Return {"P", "PARAMDEF", "", {}, ""}
 
 /*/{Protheus.doc} HMEST04J
 Entrada para o [OnStart] do appserver.ini, onde o ambiente NAO esta aberto.
@@ -69,11 +69,11 @@ Static Function HMEST04Run()
     // Trava por empresa E filial: se o job desta unidade ja estiver rodando, esta chamada sai
     If LockByName(cTrava, .T., .T.)
         nDias   := SuperGetMV("ES_HMDIASV", .F., 30)
-        aAbaixo := HMEST04Min()
-        aLotes  := HMEST04Ven(nDias)
+        aAbaixo := U_HMALEMIN()        // consultas na HMESTLIB: as mesmas da API de alertas
+        aLotes  := U_HMALEVEN(nDias)
 
         If Len(aAbaixo) > 0 .Or. Len(aLotes) > 0
-            lEnviou := HMEST04Mail(HMEST04Htm(aAbaixo, aLotes, nDias))
+            lEnviou := HMEST04Eml(HMEST04Htm(aAbaixo, aLotes, nDias))
         EndIf
 
         // FWLogMsg substitui o ConOut: severidade, transacao, grupo, categoria, passo, id, mensagem
@@ -88,88 +88,6 @@ Static Function HMEST04Run()
                  "Job ja em execucao nesta filial: esta chamada foi ignorada.")
     EndIf
 Return Nil
-
-/*/{Protheus.doc} HMEST04Min
-Materiais com saldo abaixo do ponto de pedido.
-O saldo eh somado de todos os armazens da filial; o ponto de pedido vem de RetFldProd,
-que le a SB1 ou a SBZ conforme o MV_ARQPROD (assim o fonte serve aos dois cenarios).
-TODO: confirmar no TDN o campo B2_QATU e se o ponto de pedido padrao desconta empenhos
-      e soma pedidos de compra em aberto.
-@return aRet {{cProduto, cDescricao, cUM, nSaldo, nPontoPedido}, ...}
-/*/
-Static Function HMEST04Min()
-    Local aRet      := {}
-    Local cAliasQry := GetNextAlias()
-    Local nPonto    := 0
-
-    BeginSql Alias cAliasQry
-        SELECT SB2.B2_COD,
-               SB1.B1_DESC,
-               SB1.B1_UM,
-               SUM(SB2.B2_QATU) AS SALDO
-          FROM %table:SB2% SB2
-         INNER JOIN %table:SB1% SB1
-                 ON SB1.B1_FILIAL = %xfilial:SB1%
-                AND SB1.B1_COD    = SB2.B2_COD
-                AND SB1.B1_MSBLQL <> '1'
-                AND SB1.%notDel%
-         WHERE SB2.B2_FILIAL = %xfilial:SB2%
-           AND SB2.%notDel%
-         GROUP BY SB2.B2_COD, SB1.B1_DESC, SB1.B1_UM
-         ORDER BY SB2.B2_COD
-EndSql
-
-    While !(cAliasQry)->(Eof())
-        nPonto := RetFldProd((cAliasQry)->B2_COD, "B1_EMIN")   // SB1 ou SBZ, conforme MV_ARQPROD
-        If nPonto > 0 .And. (cAliasQry)->SALDO < nPonto
-            AAdd(aRet, {(cAliasQry)->B2_COD, (cAliasQry)->B1_DESC, (cAliasQry)->B1_UM, (cAliasQry)->SALDO, nPonto})
-        EndIf
-        (cAliasQry)->(DbSkip())
-    EndDo
-    (cAliasQry)->(DbCloseArea())
-Return aRet
-
-/*/{Protheus.doc} HMEST04Ven
-Lotes com saldo que ja venceram ou vencem ate hoje + nDias.
-Lote vencido com saldo tambem entra: ele precisa sair da prateleira.
-O job usa a data do servidor (Date()), nao a data-base de um usuario.
-@param  nDias  antecedencia do aviso (ES_HMDIASV)
-@return aRet   {{cProduto, cDescricao, cLocal, cLote, dValidade, nSaldo}, ...}
-/*/
-Static Function HMEST04Ven(nDias)
-    Local aRet      := {}
-    Local cAliasQry := GetNextAlias()
-    Local cLimite   := DToS(Date() + nDias)
-
-    BeginSql Alias cAliasQry
-        Column B8_DTVALID As Date
-        SELECT SB8.B8_PRODUTO,
-               SB1.B1_DESC,
-               SB8.B8_LOCAL,
-               SB8.B8_LOTECTL,
-               SB8.B8_DTVALID,
-               SUM(SB8.B8_SALDO) AS SALDO
-          FROM %table:SB8% SB8
-         INNER JOIN %table:SB1% SB1
-                 ON SB1.B1_FILIAL = %xfilial:SB1%
-                AND SB1.B1_COD    = SB8.B8_PRODUTO
-                AND SB1.%notDel%
-         WHERE SB8.B8_FILIAL  = %xfilial:SB8%
-           AND SB8.B8_DTVALID <= %exp:cLimite%
-           AND SB8.%notDel%
-         GROUP BY SB8.B8_PRODUTO, SB1.B1_DESC, SB8.B8_LOCAL, SB8.B8_LOTECTL, SB8.B8_DTVALID
-        HAVING SUM(SB8.B8_SALDO) > 0
-         ORDER BY SB8.B8_DTVALID, SB8.B8_PRODUTO
-EndSql
-    // Soma por lote: o lote pode ter mais de um registro na SB8 (TDN)
-
-    While !(cAliasQry)->(Eof())
-        AAdd(aRet, {(cAliasQry)->B8_PRODUTO, (cAliasQry)->B1_DESC, (cAliasQry)->B8_LOCAL, ;
-                    (cAliasQry)->B8_LOTECTL, (cAliasQry)->B8_DTVALID, (cAliasQry)->SALDO})
-        (cAliasQry)->(DbSkip())
-    EndDo
-    (cAliasQry)->(DbCloseArea())
-Return aRet
 
 /*/{Protheus.doc} HMEST04Htm
 Monta o corpo do e-mail em HTML (tabelas simples, que qualquer leitor de e-mail mostra).
@@ -213,7 +131,7 @@ Static Function HMEST04Htm(aAbaixo, aLotes, nDias)
     EndIf
 Return cHtml
 
-/*/{Protheus.doc} HMEST04Mail
+/*/{Protheus.doc} HMEST04Eml
 Envia o e-mail com o servidor configurado no padrao (parametros MV_REL*).
 Destinatarios no ES_HMMAIL, separados por ponto e virgula.
 TMailManager e TMailMessage devolvem 0 quando da certo.
@@ -221,19 +139,25 @@ TODO: confirmar no TDN o uso de SSL/TLS conforme o servidor de e-mail do hospita
 @param  cHtml corpo do e-mail
 @return lOk   .T. se enviou
 /*/
-Static Function HMEST04Mail(cHtml)
+Static Function HMEST04Eml(cHtml)
     Local oServer := TMailManager():New()
     Local oMsg    := TMailMessage():New()
     Local cServ   := AllTrim(SuperGetMV("MV_RELSERV", .F., ""))   // servidor SMTP (pode trazer :porta)
     Local cConta  := AllTrim(SuperGetMV("MV_RELACNT", .F., ""))
     Local cSenha  := AllTrim(SuperGetMV("MV_RELPSW",  .F., ""))
     Local lAuth   := SuperGetMV("MV_RELAUTH", .F., .F.)           // servidor exige autenticacao?
-    Local cDe     := AllTrim(SuperGetMV("MV_RELFROM", .F., cConta))
+    Local cDe     := AllTrim(SuperGetMV("MV_RELFROM", .F., ""))
     Local cPara   := AllTrim(SuperGetMV("ES_HMMAIL",  .F., ""))
     Local nPorta  := 25
     Local nErro   := 0
     Local lConect := .F.
     Local lOk     := .F.
+
+    // O padrao do SuperGetMV so vale quando o parametro NAO existe. O MV_RELFROM costuma
+    // existir em branco: sem este teste, o remetente iria vazio e o envio falharia todo dia.
+    If Empty(cDe)
+        cDe := cConta
+    EndIf
 
     If Empty(cServ) .Or. Empty(cPara)
         FWLogMsg("ERROR", /*cTransactionId*/, "HOSPITALMODELO", "HMEST004", "", "03", ;

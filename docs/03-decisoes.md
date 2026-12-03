@@ -61,6 +61,9 @@ Cada decisão tem a escolha, o porquê e a alternativa que eu descartei. É o ma
 | Log | `FWLogMsg` | Substitui o `ConOut` |
 | Parâmetros | SX6 com prefixo `ES_`, lidos com `SuperGetMV` e valor padrão | Muda comportamento sem recompilar |
 | Encoding | Fontes só em ASCII (sem acento) | O compilador aceita apenas CP1252; sem acento, não há risco |
+| App | PWA (uma página, sem framework) com um **adaptador** que troca a fonte dos dados | O mesmo app roda em demonstração (no aparelho), contra a API simulada ou contra o Protheus, sem mudar as telas |
+| API simulada | Node puro, **sem dependências**, com as mesmas regras do app (`regras.js`) | Qualquer pessoa roda com `npm start`; nada para instalar e nada para atualizar |
+| Qualidade | GitHub Actions: testes do app + verificador dos fontes ADVPL | Sem Protheus não dá para compilar; dá para conferir as boas práticas que se conferem lendo o texto |
 
 ## 10. Contexto público (entidade não confirmada)
 

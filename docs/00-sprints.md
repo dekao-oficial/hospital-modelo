@@ -1,6 +1,6 @@
 # Sprints do projeto
 
-O projeto é organizado em **7 sprints curtas**, de um dia ou menos. Cada sprint tem objetivo, entregas e **critério de pronto**.
+O projeto é organizado em **8 sprints curtas**, de um dia ou menos. Cada sprint tem objetivo, entregas e **critério de pronto**.
 
 ## Critério de pronto (vale para toda sprint)
 
@@ -21,6 +21,7 @@ O projeto é organizado em **7 sprints curtas**, de um dia ou menos. Cada sprint
 | 4 | Consultas e integração | sáb 05/12 | Ver o consumo por centro de custo e abrir o Protheus para outros sistemas | `src/relatorios/HMEST003.prw` (TReport + BeginSql) e `src/api/HMESTAPI.tlpp` (GET saldo, POST requisição) | ✅ |
 | 5 | Automação e celular | dom 06/12 | Avisar antes de faltar material e mostrar a API no celular | `src/jobs/HMEST004.prw`, docs de fluxo e decisões, app em modo demonstração (opcional) | ✅ |
 | 6 | Defesa | seg 07/12 | Chegar na entrevista sabendo contar e defender o projeto | Roteiro de 10 min, banco de perguntas, revisão dos TODO | ✅ |
+| 7 | App rodando | qui 03/12 | Ver o app funcionando de verdade, no celular, chamando HTTP | App PWA, API simulada, testes, CI, GitHub Pages, revisão de código dos fontes ([06-app.md](06-app.md)) | ✅ |
 
 ## Detalhe
 
@@ -77,6 +78,18 @@ O projeto é organizado em **7 sprints curtas**, de um dia ou menos. Cada sprint
   - revisão de todos os `TODO`;
   - revisão do que fica público no repositório.
 - **Pronto quando:** você responder ao treino sem consultar.
+
+### Sprint 7: App rodando
+- **Backlog:**
+  - regras do app num arquivo só, usado no navegador e no servidor;
+  - API simulada em Node, sem dependências, com o mesmo contrato da API TLPP;
+  - app com adaptador: demonstração no aparelho ou API por HTTP;
+  - PWA (manifest, ícones, service worker que nunca guarda dado de estoque);
+  - testes automáticos e verificador dos fontes ADVPL no GitHub Actions;
+  - publicação no GitHub Pages;
+  - revisão de código dos fontes e correção do que ela achou;
+  - fontes alinhados ao contrato do app (itens com lote, ponto de pedido, endpoint de alertas).
+- **Pronto quando:** o app abrir no celular por um endereço público e os testes passarem no CI.
 
 ## Se atrasar
 O núcleo que não pode cair são as sprints 1 a 3. Depois, nesta ordem: relatório, GET, POST, job, app.

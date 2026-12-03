@@ -196,6 +196,8 @@ Return lUsado
 Inicializador do campo virtual ZZ2_DESC (descricao do produto).
 Na inclusao ainda nao ha produto: a descricao chega pelo gatilho (SX7) do ZZ2_PRODUT.
 Nas outras operacoes, busca o nome atual na SB1 (nao duplica dado).
+Linha NOVA numa alteracao tambem comeca vazia: a ZZ2 posicionada eh a de outra linha,
+e a descricao sairia errada ate o produto ser digitado.
 TODO: confirmar no TDN que o grid posiciona a ZZ2 em cada registro ao carregar
       (indicio: parametro cAliasReal de FWLoadByAlias, "para uso real de inicializadores padrao").
 @return cDesc
@@ -203,8 +205,13 @@ TODO: confirmar no TDN que o grid posiciona a ZZ2 em cada registro ao carregar
 Static Function HMEST01Des()
     Local cDesc  := ""
     Local oModel := FWModelActive()   // modelo ativo; pode vir Nil, por isso o teste abaixo
+    Local oGrid  := Nil
 
     If oModel <> Nil .And. oModel:GetOperation() <> MODEL_OPERATION_INSERT
-        cDesc := Posicione("SB1", 1, xFilial("SB1") + ZZ2->ZZ2_PRODUT, "B1_DESC")
+        oGrid := oModel:GetModel("ZZ2DETAIL")
+        // IsInserted() = a linha atual do grid foi criada agora (AddLine), ainda nao esta no banco
+        If oGrid == Nil .Or. !oGrid:IsInserted()
+            cDesc := Posicione("SB1", 1, xFilial("SB1") + ZZ2->ZZ2_PRODUT, "B1_DESC")
+        EndIf
     EndIf
 Return cDesc
