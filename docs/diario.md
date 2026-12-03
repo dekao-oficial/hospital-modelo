@@ -6,6 +6,14 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 02/12/2026 (qua)
 
+### Pesquisa de contexto (material de preparação)
+- **O quê:** pesquisa pública de contexto, guardada no material de preparação (privado).
+- **O que muda no projeto:**
+  - a **API sobe na prioridade**, à frente do job, porque o Protheus lá convive com outros sistemas e integração deve ser o desafio central;
+  - o texto sobre compras continua neutro, porque existem dois regimes (autarquia e fundação);
+  - o Fluig entra como evolução citada, não implementada.
+- **O que não muda:** o projeto continua com um hospital **fictício** e usa só o Protheus padrão.
+
 ### Parte 1: dicionário de dados
 - **O quê:** três tabelas Z, documentadas em [01-dicionario-dados.md](01-dicionario-dados.md):
   - ZZ1: kit (capa);
