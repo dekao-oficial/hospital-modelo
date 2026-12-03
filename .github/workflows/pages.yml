@@ -28,11 +28,14 @@ jobs:
       - name: Testes antes de publicar
         working-directory: app
         run: npm test
+      # A "casca" do app (a mesma lista do sw.js, conferida pelos testes): HTML, manifesto, service worker,
+      # CSS, icones e os modulos JS. Ficam de fora: api-simulada, testes, ferramentas e package.json.
       - name: Separar os arquivos do site
         run: |
-          mkdir -p _site/icons
-          cp app/index.html app/regras.js app/manifest.webmanifest app/sw.js _site/
-          cp app/icons/icon.svg app/icons/icon-192.png app/icons/icon-512.png _site/icons/
+          mkdir -p _site
+          cp app/index.html app/manifest.webmanifest app/sw.js _site/
+          cp -r app/css app/icons app/js _site/
+          cd app && node -e 'import("./ferramentas/lista-casca.js").then(({ casca }) => { const fs = require("node:fs"); const falta = casca().filter(a => a !== "./" && !fs.existsSync("../_site/" + a)); if (falta.length) { console.error("Faltando no site:", falta); process.exit(1); } console.log("Site com", casca().length, "arquivos da casca."); })'
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
