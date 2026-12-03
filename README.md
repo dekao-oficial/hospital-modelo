@@ -16,7 +16,7 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 
 | # | Parte | Onde | Status |
 |---|---|---|---|
-| 1 | Dicionário de dados das tabelas de kit | [docs/01-dicionario-dados.md](docs/01-dicionario-dados.md) | ⏳ |
+| 1 | Dicionário de dados (ZZ1 kit, ZZ2 itens, ZZ3 requisições) | [docs/01-dicionario-dados.md](docs/01-dicionario-dados.md) | ✅ |
 | 2 | Cadastro MVC de kits cirúrgicos (capa + itens) | `src/cadastros/HMEST001.prw` | ⏳ |
 | 3 | Requisição de kit para cirurgia (MsExecAuto na MATA241 + transação) | `src/movimentos/HMEST002.prw` | ⏳ |
 | 4 | Ponto de entrada: exigir o centro de custo do setor | `src/pontos-entrada/` | ⏳ |
@@ -24,18 +24,20 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 | 6 | API REST em TLPP: saldo de material e registro de requisição | `src/api/HMESTAPI.tlpp` | ⏳ |
 | 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | `src/jobs/HMEST004.prw` | ⏳ |
 
-O plano completo está em [docs/00-plano.md](docs/00-plano.md).
+O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](docs/diario.md).
 
 ## Estrutura
 
 ```
 ├── README.md
-├── docs/
-│   ├── 00-plano.md               plano por dia e decisões em aberto
+├── docs/                         documentação do projeto
 │   ├── 01-dicionario-dados.md    tabelas, campos, índices, compartilhamento
 │   ├── 02-fluxo.md               diagrama do fluxo de ponta a ponta
 │   ├── 03-decisoes.md            decisões de projeto (padrão × customização)
 │   ├── 04-fontes-tdn.md          link do TDN de cada função usada
+│   └── diario.md                 diário de bordo (resumo de cada etapa)
+├── preparacao/                   material pessoal de estudo para a entrevista
+│   ├── 00-plano.md               plano por dia e decisões
 │   ├── apresentacao-10min.md     roteiro da apresentação
 │   └── perguntas-banca.md        perguntas prováveis e respostas
 └── src/
@@ -49,10 +51,11 @@ O plano completo está em [docs/00-plano.md](docs/00-plano.md).
 
 ## Convenções
 
-- **Nomes dos fontes:** `HM` (Hospital Modelo) + `EST` (estoque) + sequência, ex.: `HMEST001`. Oito caracteres porque, em ADVPL, o nome da função tem limite de 10 caracteres e o `U_` da User Function ocupa 2. `TODO: confirmar no TDN`
+- **Nomes dos fontes:** `HM` (Hospital Modelo) + `EST` (estoque) + sequência, ex.: `HMEST001`. Oito caracteres porque, em ADVPL, o nome da função tem limite de 10 caracteres e o `U_` da User Function ocupa 2. Em `.tlpp` o limite é de 255.
 - **Notação húngara:** `cTexto`, `nQuantidade`, `lOk`, `aItens`, `oModel`, `dData`.
 - **Variáveis sempre `Local`**, salvo quando a rotina padrão exige outra coisa (ex.: `lMsErroAuto`).
 - **Busca em tabela** sempre com `xFilial()`; área salva e restaurada com `GetArea()`/`RestArea()`.
 - **`RecLock`** sempre fechado com `MsUnlock`.
 - **Queries** sempre com `%notDel%` e `%xfilial%`.
-- **Tabelas do cliente** começam com `Z`; **campos do cliente em tabela padrão** levam `_X` (ex.: `D3_XKIT`).
+- **Tabelas do cliente** começam com `Z`; **campos do cliente em tabela padrão** levam `_X` (ex.: `B1_XCAMPO`).
+  Neste projeto **não** criei campos em tabelas padrão: a ZZ3 se liga à SD3 pelo número do documento (`ZZ3_DOC` = `D3_DOC`), e a tabela padrão fica intocada.
