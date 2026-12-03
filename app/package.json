@@ -1,13 +1,16 @@
 {
   "name": "hospital-modelo-app",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "App de celular do Hospital Modelo e API simulada com o mesmo contrato da API TLPP",
+  "description": "Sistema do Complexo Hospital Modelo (ficticio): assistencial, suprimentos, financeiro e academico, com API simulada.",
+  "type": "module",
   "scripts": {
     "start": "node api-simulada/server.js",
-    "test": "node --test \"testes/*.test.js\""
+    "test": "node --test \"testes/*.test.js\"",
+    "casca": "node ferramentas/lista-casca.js",
+    "icones": "node ferramentas/gera-icones.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

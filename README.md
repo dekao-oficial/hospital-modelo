@@ -10,7 +10,7 @@
 
 [![Qualidade](https://github.com/dekao-oficial/hospital-modelo/actions/workflows/qualidade.yml/badge.svg)](https://github.com/dekao-oficial/hospital-modelo/actions/workflows/qualidade.yml)
 
-**Ver o app rodando:** https://dekao-oficial.github.io/hospital-modelo/ (abre no celular; dados simulados). Como rodar e o contrato da API: [docs/06-app.md](docs/06-app.md).
+**Ver o app rodando:** https://dekao-oficial.github.io/hospital-modelo/ (abre no celular; dados simulados). Desde a Sprint 8 ele é o sistema de um **complexo fictício** (três hospitais e uma faculdade de saúde): estoque, centro cirúrgico, leitos, farmácia, compras, financeiro, custos, patrimônio, ensino e pesquisa. Como rodar: [docs/06-app.md](docs/06-app.md) · arquitetura e tabelas: [docs/07-sistema-app.md](docs/07-sistema-app.md).
 
 ## O problema
 
@@ -28,6 +28,7 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 | 6 | API REST em TLPP: saldo de material e registro de requisição | [src/api/HMESTAPI.tlpp](src/api/HMESTAPI.tlpp) | ✅ |
 | 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | [src/jobs/HMEST004.prw](src/jobs/HMEST004.prw) | ✅ |
 | 8 | App de celular (PWA) + API simulada com o mesmo contrato da API TLPP | [app/](app/) · [docs/06-app.md](docs/06-app.md) | ✅ |
+| 9 | Sistema do complexo: 4 unidades (filiais), 6 perfis, 15 telas, API simulada com transação e auditoria | [app/js/](app/js/) · [docs/07-sistema-app.md](docs/07-sistema-app.md) | ✅ |
 
 ## Por onde começar
 
@@ -45,9 +46,12 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 ```
 ├── README.md
 ├── .github/workflows/            CI (testes + verificador) e publicação no GitHub Pages
-├── app/                          app de celular (PWA)
-│   ├── regras.js                 regras do app (as mesmas dos fontes)
-│   ├── api-simulada/             API em Node com o mesmo contrato da HMESTAPI
+├── app/                          app (PWA) do complexo
+│   ├── index.html, css/          casca e estilo
+│   ├── js/nucleo/                roteador (transação, auditoria, perfis), estado, datas
+│   ├── js/dominios/              regras por módulo (estoque = as mesmas dos fontes ADVPL)
+│   ├── js/telas/                 uma tela por módulo, carregada só quando aberta
+│   ├── api-simulada/             a mesma API por HTTP (Node, sem dependências)
 │   └── testes/                   node --test
 ├── ferramentas/
 │   └── verifica-fontes.js        confere boas práticas nos fontes ADVPL/TLPP
@@ -58,6 +62,7 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 │   ├── 04-fontes-tdn.md          link do TDN de cada função usada
 │   ├── 05-pendencias.md          TODOs: o que confirmar primeiro num ambiente
 │   ├── 06-app.md                 app, API simulada, contrato e CI
+│   ├── 07-sistema-app.md         sistema do complexo: arquitetura, contratos, tabelas
 │   └── diario.md                 diário de bordo (resumo de cada etapa)
 └── src/
     ├── cadastros/                MVC

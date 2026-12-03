@@ -22,6 +22,7 @@ O projeto é organizado em **8 sprints curtas**, de um dia ou menos. Cada sprint
 | 5 | Automação e celular | dom 06/12 | Avisar antes de faltar material e mostrar a API no celular | `src/jobs/HMEST004.prw`, docs de fluxo e decisões, app em modo demonstração (opcional) | ✅ |
 | 6 | Defesa | seg 07/12 | Chegar na entrevista sabendo contar e defender o projeto | Roteiro de 10 min, banco de perguntas, revisão dos TODO | ✅ |
 | 7 | App rodando | qui 03/12 | Ver o app funcionando de verdade, no celular, chamando HTTP | App PWA, API simulada, testes, CI, GitHub Pages, revisão de código dos fontes ([06-app.md](06-app.md)) | ✅ |
+| 8 | Sistema do complexo | qui 03/12 | O app controlar o complexo inteiro: 3 hospitais e 1 faculdade | Núcleo com transação e auditoria, 9 módulos, 6 perfis, 15 telas ([07-sistema-app.md](07-sistema-app.md)) | ✅ |
 
 ## Detalhe
 
@@ -90,6 +91,19 @@ O projeto é organizado em **8 sprints curtas**, de um dia ou menos. Cada sprint
   - revisão de código dos fontes e correção do que ela achou;
   - fontes alinhados ao contrato do app (itens com lote, ponto de pedido, endpoint de alertas).
 - **Pronto quando:** o app abrir no celular por um endereço público e os testes passarem no CI.
+
+### Sprint 8: Sistema do complexo
+- **Backlog:**
+  - unidades como filiais (3 hospitais e 1 faculdade): cadastros compartilhados, estoque e financeiro exclusivos;
+  - núcleo único para navegador e servidor: roteador com perfis (403), transação (desfaz tudo se falhar) e auditoria;
+  - módulos: estoque, assistencial (pacientes, leitos, internação, alta), centro cirúrgico e farmácia, compras e recebimento,
+    financeiro, custos, patrimônio, ensino (alunos, estágios, mensalidades) e pesquisa (projetos com verba);
+  - fluxos entre módulos: cirurgia → kit → estoque; prescrição → dispensação; alta → conta a receber;
+    ponto de pedido → compra → nota → estoque + conta a pagar; manutenção → conta a pagar; mensalidade → conta a receber;
+  - painel com alertas e indicadores de todos os módulos e visão do complexo;
+  - telas carregadas só quando abertas; gráficos acessíveis (dica, "Ver tabela", estado com ícone e texto);
+  - testes por módulo, testes de contrato e revisão geral de código.
+- **Pronto quando:** cada perfil, em cada unidade, conseguir fazer o seu trabalho de ponta a ponta no app, e o CI passar.
 
 ## Se atrasar
 O núcleo que não pode cair são as sprints 1 a 3. Depois, nesta ordem: relatório, GET, POST, job, app.

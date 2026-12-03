@@ -1,10 +1,12 @@
 // Gera os ícones PNG do app (192 e 512 px) sem dependências: fundo esmeralda e uma cruz branca
 // de cantos arredondados. Ícone "maskable": o desenho fica no centro, longe das bordas.
 // Uso: node ferramentas/gera-icones.js
-"use strict";
-const fs = require("node:fs");
-const path = require("node:path");
-const zlib = require("node:zlib");
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const VERDE = [0x00, 0xa8, 0x6b], BRANCO = [0xff, 0xff, 0xff];
 

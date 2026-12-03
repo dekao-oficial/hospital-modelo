@@ -1,46 +1,59 @@
 /*
- * API simulada do Hospital Modelo: o MESMO contrato da API TLPP (src/api/HMESTAPI.tlpp),
- * com as mesmas regras (../regras.js), para o app rodar de verdade chamando HTTP.
+ * API simulada do Complexo Hospital Modelo: o MESMO roteador e os MESMOS domínios que o app usa
+ * no modo demonstração (../js), agora atendendo por HTTP. O contrato segue o da API TLPP do projeto
+ * (src/api/HMESTAPI.tlpp): JSON, header tenantId = "empresa,filial", erros {erro: "..."} com status HTTP.
  * Não substitui o Protheus: os dados ficam em memória e voltam ao início quando o servidor reinicia.
  *
- *   GET  /api/hm/v1/saldo?produto=MAT000101&local=01
- *   POST /api/hm/v1/requisicoes   {"kit":"000001","quantidade":1,"centroCusto":"110301","cirurgia":"CIR..."}
- *   GET  /api/hm/v1/alertas?dias=30
- *   POST /demo/reiniciar          (só da simulação: volta o estoque ao início)
+ *   GET  /api/hm/v1/rotas          catálogo de todas as rotas (quem pode chamar e o que fazem)
+ *   GET  /api/hm/v1/painel         alertas e indicadores da unidade
+ *   POST /api/hm/v1/requisicoes    {"kit":"000001","quantidade":1,"cirurgia":"CIR2026004501"}
+ *   POST /demo/reiniciar           (só da simulação: volta os dados ao início)
  *
- * Também serve os arquivos do app, então basta abrir http://localhost:8080.
- * Uso: node api-simulada/server.js   (porta: variável PORT, padrão 8080)
+ * Headers: tenantId "01,02" escolhe a unidade 02. X-HM-Papel simula o perfil do usuário
+ * (no Protheus o usuário vem do token de login, nunca de um header escolhido pelo app).
+ *
+ * Também serve os arquivos do app: basta abrir http://localhost:8080.
+ * Uso: npm start   (porta: variável PORT, padrão 8080)
  */
-"use strict";
-const http = require("node:http");
-const fs = require("node:fs");
-const path = require("node:path");
-const R = require("../regras.js");
+import http from "node:http";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { criarEstado } from "../js/nucleo/estado.js";
+import { criarRoteador } from "../js/nucleo/roteador.js";
+import { DOMINIOS } from "../js/dominios/registro.js";
+import { hojeISO, agoraISO } from "../js/nucleo/datas.js";
 
-const RAIZ = path.resolve(__dirname, "..");
-const LIMITE_CORPO = 10 * 1024; // 10 KB é muito mais que um pedido precisa
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const LIMITE_CORPO = 10 * 1024; // 10 KB é muito mais do que um pedido precisa
+const EMPRESA = "01";
 const TIPOS = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
   ".svg": "image/svg+xml"
 };
-// Só estes arquivos são servidos: nada de server.js, testes ou package.json
-const PUBLICOS = new Set(["index.html", "regras.js", "manifest.webmanifest", "sw.js",
-  "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"]);
+// Só o que o app precisa é servido: nada de server.js, testes, package.json ou "../"
+const PUBLICO = /^(index\.html|manifest\.webmanifest|sw\.js|css\/[\w-]+\.css|js\/(?:[\w-]+\/)*[\w-]+\.js|icons\/[\w-]+\.(?:png|svg))$/;
 
-function criarServidor({ hoje = R.hojeISO, log = console.log } = {}) {
-  let E = R.estoqueInicial(hoje());
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, tenantId, X-HM-Papel",
+  "Access-Control-Max-Age": "600"
+};
 
-  const json = (res, status, corpo) => {
+export function criarServidor({ hoje = hojeISO, agora = agoraISO, log = console.log } = {}) {
+  const roteador = criarRoteador(DOMINIOS);
+  let E = criarEstado(hoje());
+
+  const json = (res, status, corpo, extra = {}) => {
     const texto = JSON.stringify(corpo);
-    res.writeHead(status, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Content-Length": Buffer.byteLength(texto)
-    });
+    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
+                            "Content-Length": Buffer.byteLength(texto), ...CORS, ...extra });
     res.end(texto);
   };
 
@@ -50,66 +63,60 @@ function criarServidor({ hoje = R.hojeISO, log = console.log } = {}) {
       const partes = [];
       req.on("data", p => {
         tamanho += p.length;
-        // Passou do limite: para de guardar (descarta o resto) e responde 413 no fim
-        if (tamanho <= LIMITE_CORPO) partes.push(p);
+        if (tamanho <= LIMITE_CORPO) partes.push(p); // passou do limite: descarta o resto e responde 413 no fim
       });
-      req.on("end", () => tamanho > LIMITE_CORPO
+      req.on("end", () => (tamanho > LIMITE_CORPO
         ? reject(Object.assign(new Error("corpo grande demais"), { status: 413 }))
-        : resolve(Buffer.concat(partes).toString("utf8")));
+        : resolve(Buffer.concat(partes).toString("utf8"))));
       req.on("error", reject);
     });
   }
 
-  function servirArquivo(res, caminho) {
-    const rel = caminho === "/" ? "index.html" : decodeURIComponent(caminho).replace(/^\/+/, "");
-    if (!PUBLICOS.has(rel)) return json(res, 404, { erro: "Arquivo nao encontrado." });
-    const arquivo = path.join(RAIZ, rel);
-    fs.readFile(arquivo, (erro, dados) => {
-      if (erro) return json(res, 404, { erro: "Arquivo nao encontrado." });
-      res.writeHead(200, { "Content-Type": TIPOS[path.extname(arquivo)] || "application/octet-stream", "Cache-Control": "no-cache" });
+  async function servirArquivo(res, caminho) {
+    let rel;
+    try { rel = caminho === "/" ? "index.html" : decodeURIComponent(caminho).replace(/^\/+/, ""); }
+    catch { return json(res, 400, { erro: "Caminho invalido." }); }
+    if (!PUBLICO.test(rel)) return json(res, 404, { erro: "Arquivo nao encontrado." });
+    try {
+      const dados = await fs.readFile(path.join(RAIZ, rel));
+      res.writeHead(200, { "Content-Type": TIPOS[path.extname(rel)] || "application/octet-stream", "Cache-Control": "no-cache",
+                           "X-Content-Type-Options": "nosniff" });
       res.end(dados);
-    });
+    } catch {
+      json(res, 404, { erro: "Arquivo nao encontrado." });
+    }
   }
 
   async function tratar(req, res) {
     const url = new URL(req.url, "http://localhost");
-    const rota = `${req.method} ${url.pathname}`;
-    const tenant = req.headers.tenantid || "01,01"; // no Protheus, o header tenantId escolhe empresa,filial
-
-    if (url.pathname === "/config.json") return json(res, 200, { modo: "api", base: "", tenantId: "01,01" });
-
-    if (rota === "GET /api/hm/v1/saldo")
-      return responder(res, R.consultarSaldo(E, Object.fromEntries(url.searchParams), hoje()), tenant);
-
-    if (rota === "GET /api/hm/v1/alertas") {
-      const dias = url.searchParams.has("dias") ? Number(url.searchParams.get("dias")) : R.DIAS_AVISO;
-      if (!Number.isInteger(dias) || dias < 0 || dias > 365) return json(res, 400, { erro: "Parametro dias deve ser inteiro entre 0 e 365." });
-      return responder(res, R.alertas(E, hoje(), dias), tenant);
+    if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
+    if (url.pathname === "/config.json") return json(res, 200, { modo: "api", base: "", tenantId: `${EMPRESA},01` });
+    if (req.method === "POST" && url.pathname === "/demo/reiniciar") {
+      E = criarEstado(hoje());
+      return json(res, 200, { mensagem: "Dados de demonstracao reiniciados." });
     }
-
-    if (rota === "POST /api/hm/v1/requisicoes") {
-      let corpo;
-      try { corpo = JSON.parse(await lerCorpo(req)); }
-      catch (e) { return json(res, e.status || 400, { erro: e.status === 413 ? "Corpo grande demais." : "Corpo da requisicao nao eh um JSON valido." }); }
-      return responder(res, R.requisitar(E, corpo, hoje()), tenant);
-    }
-
-    if (rota === "POST /demo/reiniciar") { E = R.estoqueInicial(hoje()); return json(res, 200, { mensagem: "Estoque de demonstracao reiniciado." }); }
 
     if (url.pathname.startsWith("/api/")) {
-      const conhecidas = ["/api/hm/v1/saldo", "/api/hm/v1/alertas", "/api/hm/v1/requisicoes"];
-      return conhecidas.includes(url.pathname)
-        ? json(res, 405, { erro: `Metodo ${req.method} nao permitido nesta rota.` })
-        : json(res, 404, { erro: "Rota nao encontrada." });
+      // tenantId "empresa,filial", como no REST do Protheus
+      const [empresa, filial = "01"] = String(req.headers.tenantid || `${EMPRESA},01`).split(",").map(s => s.trim());
+      if (empresa !== EMPRESA) return json(res, 400, { erro: `Empresa ${empresa} nao existe.` });
+      let corpo;
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        let bruto;
+        try { bruto = await lerCorpo(req); }
+        catch (e) { return json(res, e.status || 400, { erro: e.status === 413 ? "Corpo grande demais (limite 10 KB)." : "Nao foi possivel ler o corpo." }); }
+        if (bruto.trim()) {
+          try { corpo = JSON.parse(bruto); }
+          catch { return json(res, 400, { erro: "Corpo da requisicao nao eh um JSON valido." }); }
+        }
+      }
+      const r = roteador.despachar(E, { metodo: req.method, url: url.pathname + url.search, corpo,
+        papel: String(req.headers["x-hm-papel"] || "gestor"), filial, hoje: hoje(), agora: agora() });
+      return json(res, r.status, r.corpo, { "X-HM-Tenant": `${empresa},${filial}` });
     }
 
-    if (req.method === "GET") return servirArquivo(res, url.pathname);
+    if (req.method === "GET" || req.method === "HEAD") return servirArquivo(res, url.pathname);
     return json(res, 405, { erro: "Metodo nao permitido." });
-  }
-
-  function responder(res, r, tenant) {
-    res.setHeader("X-HM-Tenant", tenant);
-    json(res, r.status, r.corpo);
   }
 
   return http.createServer((req, res) => {
@@ -122,9 +129,8 @@ function criarServidor({ hoje = R.hojeISO, log = console.log } = {}) {
   });
 }
 
-module.exports = { criarServidor };
-
-if (require.main === module) {
+// Rodando direto (npm start), sobe o servidor
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const porta = Number(process.env.PORT) || 8080;
-  criarServidor().listen(porta, () => console.log(`Hospital Modelo (API simulada) em http://localhost:${porta}`));
+  criarServidor().listen(porta, () => console.log(`Complexo Hospital Modelo (API simulada) em http://localhost:${porta}`));
 }
