@@ -1,0 +1,175 @@
+#include "tlpp-core.th"
+#include "tlpp-rest.th"
+
+/*/{Protheus.doc} HMESTAPI
+API REST do estoque do Hospital Modelo, em TLPP com annotations.
+
+  GET  /api/hm/v1/saldo?produto=MAT000101&local=01   saldo do material e lotes em ordem FEFO
+  POST /api/hm/v1/requisicoes                         requisita um kit para uma cirurgia
+
+A API NAO tem regra de negocio propria: o POST chama U_HMRQKIT, a mesma funcao da tela.
+Ela so traduz: JSON de entrada -> parametros; resultado -> JSON + codigo HTTP.
+
+Codigos HTTP:
+  200 consulta ok | 201 requisicao criada | 400 pedido mal formado
+  404 produto nao encontrado | 422 a regra de negocio recusou (ex.: saldo insuficiente)
+
+Empresa e filial: escolhidas pela configuracao do REST e pelo header tenantId.
+Autenticacao: configurada no servidor REST, nao no fonte.
+TODO: confirmar no TDN a forma de autenticacao configurada no ambiente.
+
+Projeto de estudo "Hospital Modelo" (hospital ficticio). Nao compilado:
+cada funcao foi conferida no TDN (links em docs/04-fontes-tdn.md).
+Fonte sem acentos de proposito: o compilador aceita apenas CP1252.
+Sem CRLF neste fonte: em TLPP ele nao vem definido (o TDN mostra o erro "variable does not exist CRLF").
+
+@author  Hospital Modelo (projeto de estudo)
+@since   05/12/2026
+/*/
+
+/*/{Protheus.doc} HMApiSaldo
+GET /api/hm/v1/saldo?produto=<codigo>&local=<armazem>
+Se o armazem nao vier, usa o armazem padrao do produto (B1_LOCPAD).
+Resposta 200:
+  {"produto":"MAT000101","descricao":"...","local":"01","unidade":"PR","saldo":148,
+   "lotes":[{"lote":"LV2601","validade":"2026-12-23","disponivel":8}, ...]}
+/*/
+@Get("/api/hm/v1/saldo")
+User Function HMApiSaldo()
+    Local aArea    := GetArea()
+    Local aAreaSB1 := SB1->(GetArea())
+    Local aAreaSB2 := SB2->(GetArea())
+    Local oQuery   := oRest:getQueryRequest()   // JsonObject com os parametros da URL (so leitura: o TDN pede nao alterar)
+    Local oResp    := JsonObject():New()
+    Local oLote    := Nil
+    Local aJLotes  := {}
+    Local aLotes   := {}
+    Local cProduto := ""
+    Local cLocal   := ""
+    Local nSaldo   := 0
+    Local nI       := 0
+
+    oRest:setKeyHeaderResponse("Content-Type", "application/json")
+
+    If oQuery:HasProperty("produto")
+        cProduto := oQuery["produto"]
+    EndIf
+    If oQuery:HasProperty("local")
+        cLocal := oQuery["local"]
+    EndIf
+
+    If Empty(cProduto)
+        HMApiErro(400, "Informe o produto (parametro produto).")
+    Else
+        cProduto := PadR(cProduto, TamSX3("B1_COD")[1])
+        SB1->(DbSetOrder(1))   // B1_FILIAL + B1_COD
+        If !SB1->(DbSeek(xFilial("SB1") + cProduto))
+            HMApiErro(404, "Produto " + AllTrim(cProduto) + " nao encontrado.")
+        Else
+            If Empty(cLocal)
+                cLocal := SB1->B1_LOCPAD   // armazem padrao do produto
+            EndIf
+            cLocal := PadR(cLocal, TamSX3("B2_LOCAL")[1])
+
+            // Saldo do armazem (SB2)
+            SB2->(DbSetOrder(1))   // B2_FILIAL + B2_COD + B2_LOCAL
+            If SB2->(DbSeek(xFilial("SB2") + cProduto + cLocal))
+                // TODO: confirmar no TDN a assinatura do SaldoSB2 (saldo disponivel, com a SB2 posicionada)
+                nSaldo := SaldoSB2()
+            EndIf
+
+            // Lotes em ordem FEFO: a MESMA funcao que a requisicao usa
+            If SuperGetMV("MV_RASTRO", .F., "N") == "S" .And. SB1->B1_RASTRO == "L"
+                aLotes := U_HMLOTES(cProduto, cLocal)
+                For nI := 1 To Len(aLotes)
+                    oLote := JsonObject():New()
+                    oLote["lote"]       := AllTrim(aLotes[nI][1])
+                    oLote["validade"]   := HMApiData(aLotes[nI][2])
+                    oLote["disponivel"] := aLotes[nI][3]
+                    AAdd(aJLotes, oLote)
+                Next nI
+            EndIf
+
+            oResp["produto"]   := AllTrim(SB1->B1_COD)
+            oResp["descricao"] := AllTrim(SB1->B1_DESC)
+            oResp["local"]     := AllTrim(cLocal)
+            oResp["unidade"]   := AllTrim(SB1->B1_UM)
+            oResp["saldo"]     := nSaldo
+            oResp["lotes"]     := aJLotes
+
+            oRest:setStatusCode(200)
+            oRest:setResponse(oResp:toJson())   // uma chamada so: setResponse CONCATENA se chamado de novo
+        EndIf
+    EndIf
+
+    RestArea(aAreaSB2)
+    RestArea(aAreaSB1)
+    RestArea(aArea)
+Return .T.
+// TODO: confirmar no TDN se o framework usa o retorno da funcao anotada
+
+/*/{Protheus.doc} HMApiRequisicao
+POST /api/hm/v1/requisicoes
+Corpo:     {"kit":"000001","quantidade":1,"centroCusto":"110301","cirurgia":"CIR2026004512"}
+           centroCusto eh opcional (vazio = o do kit).
+Resposta:  201 {"numero":"000002","documento":"000004513","mensagem":"Requisicao gravada."}
+           400 {"erro":"..."} corpo invalido ou campo obrigatorio faltando
+           422 {"erro":"..."} a regra recusou (kit bloqueado, centro de custo, saldo...)
+/*/
+@Post("/api/hm/v1/requisicoes")
+User Function HMApiRequisicao()
+    Local oBody     := JsonObject():New()
+    Local oResp     := JsonObject():New()
+    Local cErroJson := oBody:FromJson(oRest:getBodyRequest())   // Nil = leu o JSON; texto = erro de leitura
+    Local aRet      := {}
+    Local cCC       := ""
+
+    oRest:setKeyHeaderResponse("Content-Type", "application/json")
+
+    If ValType(cErroJson) == "C"
+        HMApiErro(400, "Corpo da requisicao nao eh um JSON valido.")
+    ElseIf !oBody:HasProperty("kit") .Or. ValType(oBody["kit"]) <> "C" .Or. Empty(oBody["kit"])
+        HMApiErro(400, "Informe o kit (texto).")
+    ElseIf !oBody:HasProperty("quantidade") .Or. ValType(oBody["quantidade"]) <> "N"
+        HMApiErro(400, "Informe a quantidade de kits (numero).")
+    ElseIf !oBody:HasProperty("cirurgia") .Or. ValType(oBody["cirurgia"]) <> "C" .Or. Empty(oBody["cirurgia"])
+        HMApiErro(400, "Informe o numero da cirurgia (texto).")
+    Else
+        If oBody:HasProperty("centroCusto") .And. ValType(oBody["centroCusto"]) == "C"
+            cCC := oBody["centroCusto"]
+        EndIf
+
+        // A regra inteira esta aqui: a mesma da tela do Protheus.
+        // TODO: confirmar no TDN a chamada de User Function de fonte .prw a partir de .tlpp
+        //       (o TDN so diz que ADVPL e TLPP "conversam naturalmente").
+        aRet := U_HMRQKIT(oBody["kit"], oBody["quantidade"], cCC, oBody["cirurgia"])
+
+        If aRet[1]
+            oResp["numero"]    := aRet[2]
+            oResp["documento"] := aRet[3]
+            oResp["mensagem"]  := aRet[4]
+            oRest:setStatusCode(201)   // 201 = criado
+            oRest:setResponse(oResp:toJson())
+        Else
+            HMApiErro(422, aRet[4])    // pedido bem formado, mas a regra recusou
+        EndIf
+    EndIf
+Return .T.
+
+/*/{Protheus.doc} HMApiErro
+Resposta de erro padrao: {"erro": "<mensagem>"} com o codigo HTTP informado.
+/*/
+Static Function HMApiErro(nStatus, cMsg)
+    Local oErro := JsonObject():New()
+
+    oErro["erro"] := cMsg
+    oRest:setStatusCode(nStatus)
+    oRest:setResponse(oErro:toJson())
+Return Nil
+
+/*/{Protheus.doc} HMApiData
+Data do ADVPL -> texto ISO (AAAA-MM-DD), o formato que outros sistemas esperam em JSON.
+/*/
+Static Function HMApiData(dData)
+    Local cAAAAMMDD := DToS(dData)
+Return Left(cAAAAMMDD, 4) + "-" + SubStr(cAAAAMMDD, 5, 2) + "-" + Right(cAAAAMMDD, 2)

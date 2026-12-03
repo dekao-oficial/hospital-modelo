@@ -165,7 +165,8 @@ Static Function HMEST02Itn(cKit, nQtdKit, aItens)
             // Sem lote: saldo disponivel do armazem
             nDispon := 0
             If SB2->(DbSeek(xFilial("SB2") + ZZ2->ZZ2_PRODUT + ZZ2->ZZ2_LOCAL))
-                nDispon := SaldoSB2()   // saldo disponivel, com a SB2 posicionada
+                // TODO: confirmar no TDN a assinatura do SaldoSB2 (saldo disponivel, com a SB2 posicionada)
+                nDispon := SaldoSB2()
             EndIf
             If nDispon < nQtd
                 cFaltas += "- " + AllTrim(ZZ2->ZZ2_PRODUT) + " " + AllTrim(SB1->B1_DESC) + ;

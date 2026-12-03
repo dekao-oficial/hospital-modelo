@@ -35,9 +35,11 @@ User Function MT241TOK()
     Local aVld := {}
 
     If SuperGetMV("ES_HMVLDCC", .F., .T.)
-        // TM e centro de custo do CABECALHO da MATA241.
-        // TODO: confirmar no TDN o nome das variaveis do cabecalho (aqui: cTM e cCC).
-        // Type() devolve "U" quando a variavel nao existe; assim o PE nao derruba a rotina.
+        // TM e centro de custo do CABECALHO da MATA241: variaveis cTM e cCC.
+        // Conferido no TDN de forma indireta: um log de MsExecAuto da MATA241 mostra o cabecalho
+        // como cDocumento, cTM, cCC e dA241Data, e o exemplo do PE MTA241PCO le e altera cTm.
+        // O TDN nao diz que sao Private, por isso o Type(): devolve "U" se a variavel nao existir,
+        // e o PE nao derruba a rotina.
         If Type("cTM") == "C" .And. Type("cCC") == "C"
             If cTM > "500"   // so saidas (requisicoes); entradas nao precisam desta regra
                 aVld := U_HMVLDCC(cCC)

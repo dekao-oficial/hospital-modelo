@@ -6,6 +6,24 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 02/12/2026 (qua)
 
+### Sprint 4: consultas e integração
+- **O quê:**
+  - [HMEST003.prw](../src/relatorios/HMEST003.prw): relatório TReport de consumo por centro de custo e material, com total de custo por setor;
+  - [HMESTAPI.tlpp](../src/api/HMESTAPI.tlpp): API REST em TLPP com `GET /api/hm/v1/saldo` e `POST /api/hm/v1/requisicoes`.
+- **Relatório:**
+  - seção alimentada pela query (`BeginQuery` → `BeginSql` → `EndQuery` → `Print`);
+  - lê a SD3 (todo o consumo), só saídas (TM > 500), sem estornos;
+  - soma só o custo: quantidade de materiais diferentes não soma.
+- **API:**
+  - não tem regra própria: o POST chama `U_HMRQKIT` e o GET usa `U_HMLOTES`;
+  - erros sempre como `{"erro": "..."}`; 400 pedido mal formado, 404 produto não existe, 422 regra recusou, 201 criado;
+  - datas em ISO (`AAAA-MM-DD`); `setResponse` chamado uma vez só, porque concatena.
+- **O que a checagem no TDN mudou:**
+  - nomes do cabeçalho da MATA241 (`cTM`, `cCC`) confirmados de forma indireta; o PE ficou com o comentário da evidência;
+  - o estorno marca os **dois** registros com `D3_ESTORNO = 'S'`;
+  - a página citada antes para o `SaldoSB2` era de outra rotina: virou `TODO`;
+  - em TLPP o `CRLF` não vem definido, então a API não usa.
+
 ### Sprint 3: requisição integrada ao estoque
 - **O quê:** três fontes.
   - [HMEST002.prw](../src/movimentos/HMEST002.prw): a tela (perguntas do SX1) e a regra `U_HMRQKIT`;

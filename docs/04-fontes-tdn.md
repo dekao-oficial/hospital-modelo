@@ -102,6 +102,8 @@ Todos podem ser alterados pelo cliente via SXG.
 
 ---
 
+> Se o tdn.totvs.com limitar o acesso (erro 429), o espelho tdn.totvs.com.br tem os mesmos números de página.
+>
 > Em todas as tabelas abaixo, o link **p. NNN** leva a `https://tdn.totvs.com/pages/viewpage.action?pageId=NNN`.
 
 ## Sprint 2: cadastro MVC (conferido em 02/12/2026)
@@ -144,20 +146,28 @@ Todos podem ser alterados pelo cliente via SXG.
 | `ExistBlock` / `ExecBlock` | ✅ | | [p. 6814882](https://tdn.totvs.com/pages/viewpage.action?pageId=6814882) · [p. 6814883](https://tdn.totvs.com/pages/viewpage.action?pageId=6814883) |
 | SF5: faixas de TM | ✅ | 0 a 500 entrada (D devolução, P produção); 501 a 998 saída (R requisição) | [p. 436278257](https://tdn.totvs.com/pages/viewpage.action?pageId=436278257) |
 | SB8 (campos), B1_RASTRO, MV_RASTRO, MV_LOTVENC | ✅ | Movimento com rastro exige lote | [p. 367232994](https://tdn.totvs.com/pages/viewpage.action?pageId=367232994) |
-| SB2, `SaldoSB2`, MV_TPSALDO | 🟡 | `SaldoSB2()` com a SB2 posicionada | [p. 284351960](https://tdn.totvs.com/pages/viewpage.action?pageId=284351960) |
+| `SaldoSB2()` | ❌ | `TODO`: página da função não encontrada (a p. 284351960, citada antes, é de outra rotina) | |
 | `RetCodUsr`, `UsrRetName`, `RecLock`, `SuperGetMV` | ✅ | | [p. 6814860](https://tdn.totvs.com/pages/viewpage.action?pageId=6814860) · [p. 6814861](https://tdn.totvs.com/pages/viewpage.action?pageId=6814861) · [p. 24347041](https://tdn.totvs.com/pages/viewpage.action?pageId=24347041) · [p. 24347112](https://tdn.totvs.com/pages/viewpage.action?pageId=24347112) |
 | CTT_CLASSE / CTT_BLOQ | ✅ | Classe 1 = sintético, 2 = analítico; bloqueio 1 = sim | [p. 682452916](https://tdn.totvs.com/pages/viewpage.action?pageId=682452916) |
 | Parâmetros do cliente no SX6 | ✅ | Na customização no cliente, "o prefixo em geral segue com ES" | [p. 22479594](https://tdn.totvs.com/pages/viewpage.action?pageId=22479594) |
-| Nome da variável do centro de custo no cabeçalho da MATA241 (dentro do MT241TOK) | ❌ | `TODO` | |
+| Variáveis do cabeçalho da MATA241: `cDocumento`, `cTM`, `cCC`, `dA241Data` | 🟡 | Indireto: um log de MsExecAuto da MATA241 mostra o cabeçalho com esses nomes, e o exemplo do PE MTA241PCO lê e altera `cTm` sem declarar. O TDN não diz que são Private | [p. 579282222](https://tdn.totvs.com/pages/viewpage.action?pageId=579282222) · [p. 6087800](https://tdn.totvs.com/pages/viewpage.action?pageId=6087800) |
+| `NextNumero(cAlias, nOrdem, cCampo, lSomar, cVar)` | ✅ | Com lSomar = .T., sempre devolve o próximo número do campo | [p. 6814928](https://tdn.totvs.com/pages/viewpage.action?pageId=6814928) |
+| `TamSX3(cCampo)` | 🟡 | Sem página própria; [1] = tamanho e [2] = decimais confirmados pelo uso | [p. 6784043](https://tdn.totvs.com/pages/viewpage.action?pageId=6784043) |
+| Índice 1 de CTT, SB2 e SB1 | ✅ | CTT_FILIAL+CTT_CUSTO; B2_FILIAL+B2_COD+B2_LOCAL; B1_FILIAL+B1_COD | [p. 6068550](https://tdn.totvs.com/pages/viewpage.action?pageId=6068550) · [p. 1024332005](https://tdn.totvs.com/pages/viewpage.action?pageId=1024332005) |
+| `Default` | ✅ | "sempre utilizamos o comando DEFAULT" | [p. 1109023203](https://tdn.totvs.com/pages/viewpage.action?pageId=1109023203) |
+| `CRLF` | 🟡 | O exemplo oficial do MT241TOK usa CRLF só com PROTHEUS.CH; em .tlpp há erro "variable does not exist CRLF" | [p. 977190885](https://tdn.totvs.com/pages/viewpage.action?pageId=977190885) · [p. 930789637](https://tdn.totvs.com/pages/viewpage.action?pageId=930789637) |
+| `FWLogMsg(cSeverity, cTransactionId, cGroup, cCategory, cStep, cMsgId, cMessage, ...)` | ✅ | Obrigatórios: severidade e grupo. Severidades INFO, WARN, ERROR, FATAL, DEBUG | [p. 161352574](https://tdn.totvs.com/pages/viewpage.action?pageId=161352574) |
+| B1_RASTRO, B1_MSBLQL | ✅ | Rastro: L lote, S sublote, N não. Campo MSBLQL: 1 = bloqueado | [p. 367232994](https://tdn.totvs.com/pages/viewpage.action?pageId=367232994) · [p. 243631527](https://tdn.totvs.com/pages/viewpage.action?pageId=243631527) |
 | `D3_DTVALID` no ExecAuto | ❌ | `TODO`: não aparece no exemplo oficial | |
-| Fórmula oficial de saldo por lote (`SaldoLote`) | ❌ | `TODO` | |
+| Saldo do lote = soma dos registros da SB8 | 🟡 | A SB8 sempre grava lote e sublote; na rastreabilidade por lote, o saldo é do lote como um todo. Disponível = B8_SALDO - B8_EMPENHO | [p. 235593715](https://tdn.totvs.com/pages/viewpage.action?pageId=235593715) · [p. 367232994](https://tdn.totvs.com/pages/viewpage.action?pageId=367232994) |
+| Função oficial de saldo por lote | ❌ | `TODO`: não documentada | |
 
 ## Sprint 4: relatório e API
 
 | Item | Status | O que a página diz | Fonte |
 |---|---|---|---|
 | `TReport` / `TRSection` / `TRCell` / `TRFunction` / `TRBreak` | ✅ | Assinaturas e esqueleto oficial (ReportDef + PrintDialog) | [p. 417696190](https://tdn.totvs.com/pages/viewpage.action?pageId=417696190) · [p. 420551310](https://tdn.totvs.com/pages/viewpage.action?pageId=420551310) · [p. 421389113](https://tdn.totvs.com/pages/viewpage.action?pageId=421389113) · [p. 421390964](https://tdn.totvs.com/pages/viewpage.action?pageId=421390964) · [p. 421393315](https://tdn.totvs.com/pages/viewpage.action?pageId=421393315) · [p. 22480605](https://tdn.totvs.com/pages/viewpage.action?pageId=22480605) |
-| `Pergunte` / SX1 | 🟡 | Carrega as MV_PAR; grupo próprio do cliente; PutSX1 descontinuada | [p. 22479552](https://tdn.totvs.com/pages/viewpage.action?pageId=22479552) · [p. 1113839126](https://tdn.totvs.com/pages/viewpage.action?pageId=1113839126) |
+| `Pergunte` / SX1 | 🟡 | Sem página própria da função. "Funções relacionadas - SX1": carrega as MV_PAR e pode ou não mostrar tela. Retorno .F. ao cancelar só por exemplos. PutSX1 descontinuada | [p. 22479552](https://tdn.totvs.com/pages/viewpage.action?pageId=22479552) · [p. 1113839126](https://tdn.totvs.com/pages/viewpage.action?pageId=1113839126) |
 | Embedded SQL | ✅ | `%table%`, `%xfilial%`, `%notDel%`, `%exp%`, `Column ... As Date`; **EndSql na coluna 1** | [p. 360455438](https://tdn.totvs.com/pages/viewpage.action?pageId=360455438) |
 | REST em TLPP (annotations, `oRest`) | ✅ | Includes `tlpp-core.th` e `tlpp-rest.th`; @Get/@Post; getQueryRequest, getBodyRequest, setStatusCode, setResponse | [p. 553334698](https://tdn.totvs.com/pages/viewpage.action?pageId=553334698) · [p. 553333507](https://tdn.totvs.com/pages/viewpage.action?pageId=553333507) · [p. 553336167](https://tdn.totvs.com/pages/viewpage.action?pageId=553336167) |
 | JSON de query e path é referência | ✅ | Não alterar | [p. 786548156](https://tdn.totvs.com/pages/viewpage.action?pageId=786548156) |
@@ -165,6 +175,9 @@ Todos podem ser alterados pelo cliente via SXG.
 | Configuração do REST e `tenantId` | 🟡 | `[HTTPREST]`, `[HTTPURI]`, PrepareIn; header `tenantId` escolhe empresa e filial | [p. 185747842](https://tdn.totvs.com/pages/viewpage.action?pageId=185747842) · [p. 560642665](https://tdn.totvs.com/pages/viewpage.action?pageId=560642665) |
 | TLPP recomendado para fontes novos | ✅ | | [p. 786562405](https://tdn.totvs.com/pages/viewpage.action?pageId=786562405) |
 | Encoding | ✅ | Compiladores aceitam apenas CP1252 | [p. 56132455](https://tdn.totvs.com/pages/viewpage.action?pageId=56132455) |
+| TRSection `BeginQuery` / `EndQuery` / `Print` | ✅ | EndQuery já aplica células e filtro do usuário | [p. 420551310](https://tdn.totvs.com/pages/viewpage.action?pageId=420551310) · [p. 353277471](https://tdn.totvs.com/pages/viewpage.action?pageId=353277471) |
+| D3_ESTORNO, D3_CUSTO1, CTT_DESC01 | ✅ | O estorno grava um registro invertido e marca os dois com D3_ESTORNO = S | [p. 270098455](https://tdn.totvs.com/pages/viewpage.action?pageId=270098455) · [p. 990743960](https://tdn.totvs.com/pages/viewpage.action?pageId=990743960) · [p. 579282222](https://tdn.totvs.com/pages/viewpage.action?pageId=579282222) · [p. 682452916](https://tdn.totvs.com/pages/viewpage.action?pageId=682452916) |
+| Métodos do `oRest` | ✅ | getQueryRequest e getPathParamsRequest devolvem JsonObject; getBodyRequest devolve texto; **setResponse concatena**; **setKeyHeaderResponse duplica** (trocar: updateKeyHeaderResponse) | [p. 553346884](https://tdn.totvs.com/pages/viewpage.action?pageId=553346884) · [p. 553346851](https://tdn.totvs.com/pages/viewpage.action?pageId=553346851) · [p. 553351178](https://tdn.totvs.com/pages/viewpage.action?pageId=553351178) · [p. 553351175](https://tdn.totvs.com/pages/viewpage.action?pageId=553351175) · [p. 553351154](https://tdn.totvs.com/pages/viewpage.action?pageId=553351154) |
 | Chamar User Function ADVPL de dentro de TLPP | ❌ | `TODO`: o TDN diz que as linguagens "conversam naturalmente" | |
 
 ## Sprint 5: job e alerta
@@ -183,4 +196,8 @@ Todos podem ser alterados pelo cliente via SXG.
 | Evento padrão "produtos em ponto de pedido" | ✅ | EventViewer | [p. 6087909](https://tdn.totvs.com/pages/viewpage.action?pageId=6087909) |
 | Fluig + Protheus | ✅ | Workflow de aprovação, por exemplo de solicitações de compra | [p. 185737244](https://tdn.totvs.com/pages/viewpage.action?pageId=185737244) |
 | Job do [OnStart] começar sem ambiente | ❌ | `TODO` (provável) | |
-| Assinatura de `RetFldProd` | ❌ | `TODO` | |
+| `RetFldProd(cCodProd, cCampo)` | 🟡 | Sem página própria; usado em fonte padrão; devolve o valor da SB1 ou da SBZ conforme MV_ARQPROD | [p. 237392063](https://tdn.totvs.com/pages/viewpage.action?pageId=237392063) |
+| `RpcSetEnv(cEmp, cFil, cUser, cPass, cModulo, cFunName, aTables, ...)` | ✅ | | [p. 6814927](https://tdn.totvs.com/pages/viewpage.action?pageId=6814927) |
+| `LockByName(cNome, lEmpresa, lFilial)` | ✅ | Libera com UnLockByName e os mesmos parâmetros | [p. 6814894](https://tdn.totvs.com/pages/viewpage.action?pageId=6814894) |
+| TMailManager: `Init`, `SetSMTPTimeout`, `SmtpConnect`, `SMTPAuth`, `SmtpDisconnect` | ✅ | Init(servidor POP/IMAP, servidor SMTP, conta, senha, porta POP, porta SMTP); para só enviar, o primeiro vai vazio. Todos devolvem 0 quando dá certo | [p. 89621231](https://tdn.totvs.com/pages/viewpage.action?pageId=89621231) · [p. 89621261](https://tdn.totvs.com/pages/viewpage.action?pageId=89621261) · [p. 89621240](https://tdn.totvs.com/pages/viewpage.action?pageId=89621240) · [p. 89621611](https://tdn.totvs.com/pages/viewpage.action?pageId=89621611) · [p. 89621243](https://tdn.totvs.com/pages/viewpage.action?pageId=89621243) |
+| TMailMessage: `Clear`, `Send(oServer)` | ✅ | Send devolve 0 quando dá certo | [p. 85164060](https://tdn.totvs.com/pages/viewpage.action?pageId=85164060) · [p. 89620724](https://tdn.totvs.com/pages/viewpage.action?pageId=89620724) |
