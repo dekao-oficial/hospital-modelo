@@ -17,7 +17,7 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 | # | Parte | Onde | Status |
 |---|---|---|---|
 | 1 | Dicionário de dados (ZZ1 kit, ZZ2 itens, ZZ3 requisições) | [docs/01-dicionario-dados.md](docs/01-dicionario-dados.md) | ✅ |
-| 2 | Cadastro MVC de kits cirúrgicos (capa + itens) | `src/cadastros/HMEST001.prw` | ⏳ |
+| 2 | Cadastro MVC de kits cirúrgicos (capa + itens) | [src/cadastros/HMEST001.prw](src/cadastros/HMEST001.prw) | ✅ |
 | 3 | Requisição de kit para cirurgia (MsExecAuto na MATA241 + transação) | `src/movimentos/HMEST002.prw` | ⏳ |
 | 4 | Ponto de entrada: exigir o centro de custo do setor | `src/pontos-entrada/` | ⏳ |
 | 5 | Relatório de consumo por setor/centro de custo (TReport + BeginSql) | `src/relatorios/HMEST003.prw` | ⏳ |

@@ -6,6 +6,29 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 02/12/2026 (qua)
 
+### Sprint 2: cadastro MVC de kits
+- **O quê:** `src/cadastros/HMEST001.prw`, cadastro de kits com capa (ZZ1) e itens (ZZ2) em MVC.
+- **Como está montado:**
+  - **browse** (FWMBrowse) com legenda de kit ativo/bloqueado;
+  - **MenuDef** com as 4 operações apontando para `VIEWDEF.HMEST001`;
+  - **ModelDef**: ZZ1MASTER (formulário) + ZZ2DETAIL (grid), ligados por `SetRelation`; produto não repete no kit (`SetUniqueLine`);
+  - **ViewDef**: capa em cima (30%), grid embaixo (70%), item numerado sozinho (`AddIncrementField`).
+- **Regras:**
+  - linha com quantidade zero não passa (validação de linha);
+  - kit sem nenhum material não grava (validação final);
+  - kit já usado em requisição não pode ser excluído, só bloqueado (query na ZZ3 sem filtro de filial, de propósito).
+- **Decisões:**
+  - numeração do kit no **modelo** (`MODEL_FIELD_INIT`), e não no dicionário;
+  - ID do modelo `HMEST01M`, diferente do nome do fonte, como o TDN exige para User Function;
+  - `GetOperation()` em vez de `INCLUI`/`ALTERA`, que não são garantidas no MVC;
+  - erros com `Help()`, que o MVC captura e transforma em erro do modelo (funciona também sem tela).
+- **Ficou como TODO:** confirmar se o commit padrão faz o ConfirmSX8 e se o grid posiciona a ZZ2 ao carregar o campo virtual.
+
+### Sprints e guia de estudo
+- **O quê:** o projeto foi dividido em 7 sprints ([00-sprints.md](00-sprints.md)), cada uma com backlog e critério de pronto.
+- **Guia de estudo:** página com o andamento das sprints, os aprendizados de cada uma, perguntas de treino (flashcards), glossário e fontes. Atualizada ao fim de cada sprint.
+- **Fontes:** a pesquisa no TDN das sprints 2 a 5 foi feita de uma vez e está em [04-fontes-tdn.md](04-fontes-tdn.md).
+
 ### Pesquisa de contexto (material de preparação)
 - **O quê:** pesquisa pública de contexto, guardada no material de preparação (privado).
 - **O que muda no projeto:**
