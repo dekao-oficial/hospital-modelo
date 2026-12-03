@@ -8,11 +8,11 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ### Sprint 6: defesa
 - **O quê:**
-  - [roteiro de 10 minutos](../preparacao/apresentacao-10min.md), com versão de 3 minutos e checklist do dia;
-  - [banco de 49 perguntas com respostas](../preparacao/perguntas-banca.md), de dicionário a situações do dia a dia, e 4 perguntas para fazer à banca;
+  - roteiro de 10 minutos, com versão de 3 minutos e checklist do dia;
+  - banco de 49 perguntas com respostas, de dicionário a situações do dia a dia, e 4 perguntas para fazer à banca;
   - [pendências](05-pendencias.md): os 12 `TODO` do código em ordem de risco (o que quebra primeiro), com como eu confirmaria cada um.
 - **Guia de estudo:** 7 sprints concluídas, 69 perguntas de treino.
-- **Revisão do que fica público:** fontes e `docs/` não citam instituição real nem dados pessoais. A pasta `preparacao/` tem a pesquisa de contexto e o guia: sai antes de o repositório ficar público.
+- **Revisão do que fica público:** fontes e `docs/` não citam instituição real nem dados pessoais. O roteiro, as perguntas, a pesquisa de contexto e o guia de estudo ficam num repositório privado, fora deste.
 - **Falta (só você pode fazer):** treinar a fala em voz alta com cronômetro e responder ao treino sem consultar.
 
 ### Sprint 5: automação e celular
@@ -119,8 +119,8 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 - **Fontes:** [04-fontes-tdn.md](04-fontes-tdn.md).
 
 ### Parte 0: preparação
-- **O quê:** estrutura de pastas, plano por dia ([00-plano.md](../preparacao/00-plano.md)), README inicial e repositório no GitHub (privado por enquanto).
-  O material pessoal de estudo (plano, roteiro, perguntas, contexto) fica em `preparacao/`, separado do portfólio.
+- **O quê:** estrutura de pastas, plano por dia, README inicial e repositório no GitHub.
+  O material pessoal de estudo (plano, roteiro, perguntas, contexto) fica num repositório privado, separado do portfólio.
 - **Decisões:**
   - compras por licitação, então o job só alerta;
   - lote e validade entram na requisição, com FEFO;

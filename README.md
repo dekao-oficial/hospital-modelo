@@ -49,10 +49,6 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 │   ├── 04-fontes-tdn.md          link do TDN de cada função usada
 │   ├── 05-pendencias.md          TODOs: o que confirmar primeiro num ambiente
 │   └── diario.md                 diário de bordo (resumo de cada etapa)
-├── preparacao/                   material pessoal de estudo para a entrevista
-│   ├── 00-plano.md               plano por dia e decisões
-│   ├── apresentacao-10min.md     roteiro da apresentação
-│   └── perguntas-banca.md        perguntas prováveis e respostas
 └── src/
     ├── cadastros/                MVC
     ├── funcoes/                  regras usadas por mais de um fonte
