@@ -19,7 +19,7 @@ O projeto é organizado em **7 sprints curtas**, de um dia ou menos. Cada sprint
 | 2 | Cadastro MVC | qui 03/12 | Tela de cadastro de kits com capa e itens | `src/cadastros/HMEST001.prw` | ✅ |
 | 3 | Requisição integrada ao estoque | sex 04/12 | Pedir um kit para uma cirurgia e baixar o estoque com lote e validade (FEFO) | `src/movimentos/HMEST002.prw` + ponto de entrada | ✅ |
 | 4 | Consultas e integração | sáb 05/12 | Ver o consumo por centro de custo e abrir o Protheus para outros sistemas | `src/relatorios/HMEST003.prw` (TReport + BeginSql) e `src/api/HMESTAPI.tlpp` (GET saldo, POST requisição) | ✅ |
-| 5 | Automação e celular | dom 06/12 | Avisar antes de faltar material e mostrar a API no celular | `src/jobs/HMEST004.prw`, docs de fluxo e decisões, app em modo demonstração (opcional) | ⏳ |
+| 5 | Automação e celular | dom 06/12 | Avisar antes de faltar material e mostrar a API no celular | `src/jobs/HMEST004.prw`, docs de fluxo e decisões, app em modo demonstração (opcional) | ✅ |
 | 6 | Defesa | seg 07/12 | Chegar na entrevista sabendo contar e defender o projeto | Roteiro de 10 min, banco de perguntas, revisão dos TODO | ⏳ |
 
 ## Detalhe

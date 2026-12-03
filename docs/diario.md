@@ -6,6 +6,19 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 02/12/2026 (qua)
 
+### Sprint 5: automação e celular
+- **O quê:**
+  - [HMEST004.prw](../src/jobs/HMEST004.prw): job diário que avisa por e-mail os materiais abaixo do ponto de pedido e os lotes vencidos ou vencendo;
+  - [app/index.html](../app/index.html): app de celular em modo demonstração (saldo com lotes, requisição de kit, alertas);
+  - [02-fluxo.md](02-fluxo.md) (diagramas) e [03-decisoes.md](03-decisoes.md) (o porquê de cada escolha).
+- **Como o job funciona:**
+  - Schedule com `SchedDef` (ambiente já aberto) ou `[OnStart]` com `RpcSetEnv`/`RpcClearEnv`;
+  - `LockByName` por empresa e filial contra execução dupla;
+  - ponto de pedido por `RetFldProd` (SB1 ou SBZ, conforme `MV_ARQPROD`);
+  - e-mail com os parâmetros `MV_REL*` do padrão, para `ES_HMMAIL`; acentos como entidades HTML;
+  - só lê e avisa: pode rodar duas vezes sem efeito colateral.
+- **App:** simula as respostas da API com as mesmas regras (FEFO, centro de custo, faltas juntas); dados ficam só no aparelho.
+
 ### Sprint 4: consultas e integração
 - **O quê:**
   - [HMEST003.prw](../src/relatorios/HMEST003.prw): relatório TReport de consumo por centro de custo e material, com total de custo por setor;

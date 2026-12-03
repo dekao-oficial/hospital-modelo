@@ -12,7 +12,7 @@
 
 Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de um jeito, o estoque é baixado no centro de custo errado, ninguém enxerga o consumo por setor e o material acaba sem aviso.
 
-## A solução (em construção)
+## A solução
 
 | # | Parte | Onde | Status |
 |---|---|---|---|
@@ -22,7 +22,18 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 | 4 | Ponto de entrada: exigir o centro de custo do setor | [src/pontos-entrada/MT241TOK.prw](src/pontos-entrada/MT241TOK.prw) | ✅ |
 | 5 | Relatório de consumo por setor/centro de custo (TReport + BeginSql) | [src/relatorios/HMEST003.prw](src/relatorios/HMEST003.prw) | ✅ |
 | 6 | API REST em TLPP: saldo de material e registro de requisição | [src/api/HMESTAPI.tlpp](src/api/HMESTAPI.tlpp) | ✅ |
-| 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | `src/jobs/HMEST004.prw` | ⏳ |
+| 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | [src/jobs/HMEST004.prw](src/jobs/HMEST004.prw) | ✅ |
+
+| 8 | App de celular em modo demonstração (dados simulados, mesmas regras da API) | [app/index.html](app/index.html) | ✅ |
+
+## Por onde começar
+
+1. [Fluxo de ponta a ponta](docs/02-fluxo.md): os diagramas mostram como as peças se conversam.
+2. [src/movimentos/HMEST002.prw](src/movimentos/HMEST002.prw): o núcleo (requisição com FEFO, MsExecAuto e transação).
+3. [Decisões de projeto](docs/03-decisoes.md): o porquê de cada escolha e o que eu descartei.
+4. [Fontes no TDN](docs/04-fontes-tdn.md) e [pendências](docs/05-pendencias.md): o que foi conferido e o que eu confirmaria primeiro num ambiente.
+
+A regra central: **uma regra só** (`U_HMRQKIT`) atende a tela do Protheus e a API, e tudo que mexe em estoque passa pela rotina padrão.
 
 O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](docs/diario.md).
 
@@ -30,11 +41,13 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 
 ```
 ├── README.md
+├── app/                          app de celular em modo demonstração
 ├── docs/                         documentação do projeto
 │   ├── 01-dicionario-dados.md    tabelas, campos, índices, compartilhamento
 │   ├── 02-fluxo.md               diagrama do fluxo de ponta a ponta
 │   ├── 03-decisoes.md            decisões de projeto (padrão × customização)
 │   ├── 04-fontes-tdn.md          link do TDN de cada função usada
+│   ├── 05-pendencias.md          TODOs: o que confirmar primeiro num ambiente
 │   └── diario.md                 diário de bordo (resumo de cada etapa)
 ├── preparacao/                   material pessoal de estudo para a entrevista
 │   ├── 00-plano.md               plano por dia e decisões
