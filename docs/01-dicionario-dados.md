@@ -260,8 +260,12 @@ Isso depende do padrão:
 - o produto que controla lote tem `B1_RASTRO = "L"`;
 - os saldos por lote ficam na **SB8**.
 
-A Parte 3 vai ler a SB8 e escolher os lotes por **FEFO** (First Expired, First Out: sai primeiro o que vence primeiro), ignorando lotes vencidos.
-`TODO: confirmar no TDN` os campos da SB8 (vamos conferir na Parte 3).
+Na Sprint 3, a função `U_HMLOTES` ([HMESTLIB.prw](../src/funcoes/HMESTLIB.prw)) lê a SB8 e devolve os lotes por **FEFO** (First Expired, First Out: sai primeiro o que vence primeiro):
+- só lotes com `B8_DTVALID` a partir de hoje (lote vencido não vai para o paciente);
+- disponível = `B8_SALDO - B8_EMPENHO`, somado por lote;
+- ordem: `B8_DTVALID`, depois `B8_LOTECTL`.
+
+Os campos da SB8, o `B1_RASTRO` e o `MV_RASTRO` foram conferidos no TDN. A fórmula oficial de saldo por lote ficou como `TODO`.
 
 ## 10. Como seria criado num ambiente real
 
@@ -310,6 +314,53 @@ A Parte 3 vai ler a SB8 e escolher os lotes por **FEFO** (First Expired, First O
 - O kit 000001 diz o que **deve** sair para uma cesariana: as 7 linhas da ZZ2.
 - A requisição 000001 diz o que **aconteceu**: em 03/12, um kit foi para a cirurgia CIR2026004512, com custo no Centro Obstétrico, e gerou o documento 000004512 na SD3.
 - Cada linha dessa SD3 terá produto, quantidade, lote e validade.
+
+## 12. Perguntas (SX1) e parâmetros (SX6)
+
+Também criados pelo Configurador e levados no mesmo pacote do dicionário.
+
+### SX1: grupos de perguntas
+
+O nome do grupo é o nome do fonte. As respostas chegam ao código em `MV_PAR01`, `MV_PAR02`...
+
+**HMEST002 (requisição de kit, Sprint 3)**
+
+| Ordem | Pergunta | Tipo | Tam. | Variável | F3 |
+|---|---|---|---|---|---|
+| 01 | Kit? | C | 6 | MV_PAR01 | ZZ1 |
+| 02 | Quantidade de kits? | N | 3 | MV_PAR02 | |
+| 03 | Centro de custo? | C | 9 | MV_PAR03 | CTT |
+| 04 | Cirurgia? | C | 15 | MV_PAR04 | |
+
+Se o centro de custo ficar em branco, o `U_HMRQKIT` usa o do kit (`ZZ1_CC`).
+
+**HMEST003 (relatório de consumo, Sprint 4)**
+
+| Ordem | Pergunta | Tipo | Tam. | Variável | F3 |
+|---|---|---|---|---|---|
+| 01 | Data de? | D | 8 | MV_PAR01 | |
+| 02 | Data até? | D | 8 | MV_PAR02 | |
+| 03 | Centro de custo de? | C | 9 | MV_PAR03 | CTT |
+| 04 | Centro de custo até? | C | 9 | MV_PAR04 | CTT |
+
+### SX6: parâmetros do cliente
+
+O TDN diz que, na customização do cliente, o prefixo em geral é `ES`. O nome tem no máximo 10 caracteres. Todos com filial em branco (valem para todas as unidades).
+
+| Parâmetro | Tipo | Conteúdo padrão | Para que serve | Usado em |
+|---|---|---|---|---|
+| `ES_HMTMREQ` | C | `501` | Tipo de movimento (SF5) da requisição de kit. Tem que ser de saída (501 a 998) | `U_HMRQKIT` |
+| `ES_HMVLDCC` | L | `.T.` | Liga/desliga a validação de centro de custo no ponto de entrada, sem recompilar | `MT241TOK` |
+| `ES_HMMAIL` | C | `almoxarifado@hospitalmodelo.example` | Destinatários do alerta, separados por `;` | job `HMEST004` |
+| `ES_HMDIASV` | N | `30` | Com quantos dias de antecedência avisar lote perto de vencer | job `HMEST004` |
+
+O código sempre lê com `SuperGetMV("ES_...", .F., <padrão>)`: se o parâmetro não existir, usa o padrão em vez de parar.
+
+### Configuração do padrão que o projeto pressupõe
+
+- **SF5:** a TM `501` (ou a do `ES_HMTMREQ`) cadastrada como requisição (`R`).
+- **CTT:** centros de custo dos setores como **analíticos** (`CTT_CLASSE = 2`).
+- **Rastreabilidade:** `MV_RASTRO = S` e os produtos com lote com `B1_RASTRO = L`.
 
 ## Resumo para a banca (em 30 segundos)
 

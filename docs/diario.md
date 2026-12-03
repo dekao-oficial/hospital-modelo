@@ -6,6 +6,26 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 02/12/2026 (qua)
 
+### Sprint 3: requisição integrada ao estoque
+- **O quê:** três fontes.
+  - [HMEST002.prw](../src/movimentos/HMEST002.prw): a tela (perguntas do SX1) e a regra `U_HMRQKIT`;
+  - [HMESTLIB.prw](../src/funcoes/HMESTLIB.prw): `U_HMVLDCC` (centro de custo analítico e ativo) e `U_HMLOTES` (lotes por FEFO);
+  - [MT241TOK.prw](../src/pontos-entrada/MT241TOK.prw): ponto de entrada que exige centro de custo válido em toda requisição.
+- **Como funciona a `U_HMRQKIT`:**
+  1. valida quantidade, cirurgia, kit (existe e não está bloqueado) e centro de custo (se vier vazio, usa o do kit);
+  2. explode o kit e multiplica pela quantidade de kits;
+  3. material com lote: divide pelos lotes por FEFO; sem lote: confere `SaldoSB2()`;
+  4. junta todas as faltas numa mensagem só;
+  5. grava SD3 (MsExecAuto na MATA241) e ZZ3 na mesma transação; erro desfaz tudo e devolve o número reservado.
+- **Decisões:**
+  - a regra não abre tela e devolve `{lOk, cNum, cDoc, cMsg}`, para a API reaproveitar;
+  - regras comuns numa biblioteca (`HMESTLIB`), usadas pela requisição, pela API e pelo PE;
+  - o PE só age em TM de saída, tem chave `ES_HMVLDCC` e não bloqueia se não achar as variáveis do cabeçalho (registra no log);
+  - produto com sublote é recusado com mensagem clara (fora do escopo);
+  - chaves de busca com `PadR` + `TamSX3`.
+- **Dicionário:** seção 12 com as perguntas (SX1) e os parâmetros (SX6) do projeto.
+- **Ficou como TODO:** nome das variáveis do cabeçalho da MATA241 dentro do PE, `D3_DTVALID` no ExecAuto e fórmula oficial de saldo por lote.
+
 ### Sprint 2: cadastro MVC de kits
 - **O quê:** `src/cadastros/HMEST001.prw`, cadastro de kits com capa (ZZ1) e itens (ZZ2) em MVC.
 - **Como está montado:**

@@ -18,8 +18,8 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 |---|---|---|---|
 | 1 | Dicionário de dados (ZZ1 kit, ZZ2 itens, ZZ3 requisições) | [docs/01-dicionario-dados.md](docs/01-dicionario-dados.md) | ✅ |
 | 2 | Cadastro MVC de kits cirúrgicos (capa + itens) | [src/cadastros/HMEST001.prw](src/cadastros/HMEST001.prw) | ✅ |
-| 3 | Requisição de kit para cirurgia (MsExecAuto na MATA241 + transação) | `src/movimentos/HMEST002.prw` | ⏳ |
-| 4 | Ponto de entrada: exigir o centro de custo do setor | `src/pontos-entrada/` | ⏳ |
+| 3 | Requisição de kit para cirurgia (MsExecAuto na MATA241 + transação) | [src/movimentos/HMEST002.prw](src/movimentos/HMEST002.prw) | ✅ |
+| 4 | Ponto de entrada: exigir o centro de custo do setor | [src/pontos-entrada/MT241TOK.prw](src/pontos-entrada/MT241TOK.prw) | ✅ |
 | 5 | Relatório de consumo por setor/centro de custo (TReport + BeginSql) | `src/relatorios/HMEST003.prw` | ⏳ |
 | 6 | API REST em TLPP: saldo de material e registro de requisição | `src/api/HMESTAPI.tlpp` | ⏳ |
 | 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | `src/jobs/HMEST004.prw` | ⏳ |
@@ -42,6 +42,7 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 │   └── perguntas-banca.md        perguntas prováveis e respostas
 └── src/
     ├── cadastros/                MVC
+    ├── funcoes/                  regras usadas por mais de um fonte
     ├── movimentos/               rotinas que movimentam estoque
     ├── pontos-entrada/           PEs (o nome do arquivo é o nome do PE)
     ├── relatorios/               TReport
