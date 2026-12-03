@@ -18,7 +18,7 @@
  *     nesta unidade desde a entrada (SD3, TM 501 a 998, sem estorno) e gera o título a receber (SE1).
  * Funções exportadas além da base: calcularConta, resumoLeitos, alertas, indicadores.
  */
-import { ok, erro, proximo, arred, texto, ehObjeto, somar } from "../nucleo/util.js";
+import { ok, erro, proximo, arred, texto, ehObjeto, somar, semAcento, chaveBusca } from "../nucleo/util.js";
 import { somaDias, diasEntre, isoValido, idade } from "../nucleo/datas.js";
 import { criarTituloReceber, descCC } from "./cadastros.js";
 
@@ -130,9 +130,7 @@ const LEITURA = ["assistencial", "farmacia", "financeiro"];
 const ESCRITA = ["assistencial"];
 
 // ---------- Apoio ----------
-// Mensagens da API sem acento (como os fontes ADVPL): dado com acento passa por semAcento antes de entrar nelas
-const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
-const chave = s => semAcento(s).toLowerCase().replace(/\s+/g, " ").trim();
+// Mensagens da API sem acento (como os fontes ADVPL): dado com acento passa por semAcento (nucleo/util.js) antes de entrar nelas
 const ehConsumo = l => l.tm >= "501" && l.tm <= "998" && !l.estorno; // transferência (999/499) não é consumo
 const internadoNoComplexo = (E, prontuario) => E.internacoes.find(i => i.prontuario === prontuario && i.status === "internado");
 const internacaoDaUnidade = (E, filial, numero) => E.internacoes.find(i => i.filial === filial && i.numero === numero);
@@ -261,16 +259,16 @@ function validarPaciente(E, corpo, hoje) {
   if (nascimento > hoje) return { erro: erro(422, "A data de nascimento nao pode ser no futuro.") };
   if (idade(nascimento, hoje) > IDADE_MAXIMA) return { erro: erro(422, `Data de nascimento invalida (mais de ${IDADE_MAXIMA} anos).`) };
   if (!["F", "M"].includes(sexo)) return { erro: erro(422, "Sexo deve ser F ou M.") };
-  const convenio = CONVENIOS.find(c => chave(c) === chave(corpo.convenio));
+  const convenio = CONVENIOS.find(c => chaveBusca(c) === chaveBusca(corpo.convenio));
   if (!convenio) return { erro: erro(422, `Convenio ${semAcento(corpo.convenio.trim())} nao atendido. Use: ${CONVENIOS.map(semAcento).join(", ")}.`) };
   const alergias = []; // sem repetir (ignora acento e maiúscula)
   for (const a of (corpo.alergias || []).map(x => x.trim().replace(/\s+/g, " ")).filter(Boolean))
-    if (!alergias.some(x => chave(x) === chave(a))) alergias.push(a);
+    if (!alergias.some(x => chaveBusca(x) === chaveBusca(a))) alergias.push(a);
   if (alergias.length > MAX_ALERGIAS) return { erro: erro(422, `No maximo ${MAX_ALERGIAS} alergias.`) };
   if (alergias.some(a => a.length > TAM_ALERGIA)) return { erro: erro(422, `Cada alergia pode ter ate ${TAM_ALERGIA} caracteres.`) };
 
   // 409: mesmo nome (sem diferenciar acento e maiúscula) e mesma data de nascimento
-  const igual = E.pacientes.find(p => chave(p.nome) === chave(nome) && p.nascimento === nascimento);
+  const igual = E.pacientes.find(p => chaveBusca(p.nome) === chaveBusca(nome) && p.nascimento === nascimento);
   if (igual) return { erro: erro(409, `Paciente ja cadastrado com este nome e nascimento: prontuario ${igual.prontuario}.`, { prontuario: igual.prontuario }) };
   return { dados: { nome, nascimento, sexo, convenio, alergias } };
 }
@@ -282,11 +280,11 @@ export const rotas = [
     papeis: LEITURA,
     descricao: "Busca pacientes do complexo por nome ou prontuario, com idade e internacao atual",
     fn: ({ E, query, hoje }) => {
-      const busca = chave(texto(query.busca));
+      const busca = chaveBusca(texto(query.busca));
       const palavras = busca ? busca.split(" ") : [];
       const lista = E.pacientes
         .filter(p => !busca || (/^\d+$/.test(busca) ? p.prontuario === busca.padStart(6, "0")
-                                                    : palavras.every(w => chave(p.nome).includes(w))))
+                                                    : palavras.every(w => chaveBusca(p.nome).includes(w))))
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       return ok({ pacientes: lista.slice(0, MAX_LISTA).map(p => resumoPaciente(E, p, hoje)), total: lista.length });
     }
@@ -297,7 +295,7 @@ export const rotas = [
     descricao: "Ficha do paciente: dados, internacoes no complexo, materiais e medicamentos (SD3) e cirurgias",
     fn: ({ E, params, hoje }) => {
       const p = paciente(E, params.prontuario);
-      if (!p) return erro(404, `Paciente ${params.prontuario} nao encontrado.`);
+      if (!p) return erro(404, `Paciente ${semAcento(params.prontuario)} nao encontrado.`);
       const internacoes = E.internacoes.filter(i => i.prontuario === p.prontuario).map(i => visaoInternacao(E, i, hoje))
         .sort((a, b) => b.entrada.localeCompare(a.entrada) || b.numero.localeCompare(a.numero));
       const consumo = E.sd3.filter(l => l.paciente === p.prontuario).map(l => {
@@ -483,6 +481,14 @@ export const rotas = [
 
 // ---------- Alertas e indicadores (o painel chama para cada unidade; faculdade não tem leitos) ----------
 const pctBR = n => String(n).replace(".", ",");
+
+// Busca global: pacientes do COMPLEXO (cadastro único) por prontuário ou nome, sem acento
+export function buscar(E, filial, q, papel) {
+  if (!["assistencial", "farmacia", "financeiro", "gestor"].includes(papel)) return [];
+  const s = chaveBusca(q), num = /^\d{1,6}$/.test(q) ? q.padStart(6, "0") : "";
+  return E.pacientes.filter(p => p.prontuario === num || (s.length >= 3 && chaveBusca(p.nome).includes(s))).slice(0, 8)
+    .map(p => ({ tipo: "Paciente", titulo: p.nome, detalhe: `prontuario ${p.prontuario} · ${p.convenio || "particular"}`, link: `#/pacientes/ficha/${p.prontuario}` }));
+}
 
 export function alertas(E, filial, hoje) {
   const ls = leitosDa(E, filial);

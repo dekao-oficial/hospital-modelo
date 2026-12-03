@@ -24,12 +24,15 @@ export async function render(el, app, sub) {
     id: "estoque", titulo: "Estoque", sub, abas: ABAS,
     lead: `Materiais e medicamentos de <b>${esc(app.unidade.nome)}</b>. Saída sempre pelo lote que vence primeiro (FEFO).`
   });
-  await ({ saldo, posicao, kit, avulsa, transferencia, requisicoes, movimentos, alertas })[ativa](corpo, app);
+  // #/estoque/saldo/<código> (vem da busca global) abre o saldo já no material
+  const [, produto] = (sub || "").split("/");
+  await ({ saldo, posicao, kit, avulsa, transferencia, requisicoes, movimentos, alertas })[ativa](corpo, app, produto);
 }
 
 // ---------- Saldo de um material ----------
-async function saldo(el, app) {
-  el.innerHTML = `<form class="card" id="f-saldo">${selecao({ id: "produto", rotulo: "Material", opcoes: opcoesProdutos(app.cad), valor: "MAT000101" })}</form><div id="r-saldo"></div>`;
+async function saldo(el, app, pedido) {
+  const inicial = pedido && app.cad.produtos[pedido] ? pedido : "MAT000101";
+  el.innerHTML = `<form class="card" id="f-saldo">${selecao({ id: "produto", rotulo: "Material", opcoes: opcoesProdutos(app.cad), valor: inicial })}</form><div id="r-saldo"></div>`;
   const f = el.querySelector("#f-saldo"), alvo = el.querySelector("#r-saldo");
   const consultar = () => carregar(alvo, app, `/api/hm/v1/saldo?produto=${encodeURIComponent(f.produto.value)}`, s => {
     const abaixo = s.saldo < s.pontoPedido;

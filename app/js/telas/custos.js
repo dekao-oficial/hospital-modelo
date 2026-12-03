@@ -1,7 +1,8 @@
 /*
  * Custos: o consumo de materiais e medicamentos (SD3, TM 501 a 998, sem estorno) por centro de custo,
  * por material, entre as unidades do complexo (MC x ME) e a verba de materiais dos projetos de pesquisa.
- * No setor entra também a depreciação do mês dos bens do patrimônio.
+ * No setor entram também a depreciação do mês dos bens do patrimônio e, para Financeiro e Gestão, o custo de pessoal
+ * da folha do mês passado (custo da empresa: bruto + FGTS + INSS patronal).
  */
 import { esc, br, num, pct, moeda, chip, kpis, tabela, barras, empilhadas, medidor, cartao, selecao, vazio, carregando, erroCaixa } from "../ui.js";
 import { montarAbas, carregar } from "./comum.js";
@@ -35,38 +36,51 @@ async function comPeriodo(el, desenhar) {
 async function setor(el, app) {
   await comPeriodo(el, (alvo, dias) => carregar(alvo, app, `/api/hm/v1/custos?dias=${dias}&agrupar=cc`, c => {
     const dep = new Map(c.depreciacaoMensal.porCC.map(d => [d.chave, d]));
-    const ccs = [...new Set([...c.grupos.map(g => g.chave), ...dep.keys()])];
+    const pes = new Map(c.pessoalMensal ? c.pessoalMensal.porCC.map(d => [d.chave, d]) : []);
+    const ccs = [...new Set([...c.grupos.map(g => g.chave), ...dep.keys(), ...pes.keys()])];
     const linhas = ccs.map(cc => {
-      const g = c.grupos.find(x => x.chave === cc), d = dep.get(cc);
-      return { cc, descricao: (g && g.descricao) || (d && d.descricao) || cc, consumo: g ? g.valor : 0, depreciacao: d ? d.valor : 0 };
-    }).sort((a, b) => b.consumo - a.consumo || b.depreciacao - a.depreciacao);
+      const g = c.grupos.find(x => x.chave === cc), d = dep.get(cc), p = pes.get(cc);
+      return { cc, descricao: (g && g.descricao) || (d && d.descricao) || (p && p.descricao) || cc, consumo: g ? g.valor : 0,
+               depreciacao: d ? d.valor : 0, pessoal: p ? p.valor : 0, pessoas: p ? p.funcionarios : 0 };
+    }).sort((a, b) => (b.pessoal + b.depreciacao) - (a.pessoal + a.depreciacao) || b.consumo - a.consumo);
     const maior = c.grupos[0];
+    const pm = c.pessoalMensal;
+    const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const mesPessoal = pm ? `${MESES[Number(pm.competencia.slice(5)) - 1]}/${pm.competencia.slice(0, 4)}` : "";
     alvo.innerHTML = kpis([
       { rotulo: `Consumo em ${c.dias} dias`, valor: c.total, formato: "moeda", detalhe: `${br(c.de)} a ${br(c.ate)}` },
       { rotulo: "Setor que mais consumiu", valor: maior ? maior.descricao : "–", detalhe: maior ? moeda(maior.valor) : "" },
-      { rotulo: "Depreciação do mês", valor: c.depreciacaoMensal.total, formato: "moeda", detalhe: "bens do patrimônio", link: "#/patrimonio/bens" }
+      { rotulo: "Depreciação do mês", valor: c.depreciacaoMensal.total, formato: "moeda", detalhe: "bens do patrimônio", link: "#/patrimonio/bens" },
+      ...(pm ? [{ rotulo: `Pessoal (${mesPessoal})`, valor: pm.total, formato: "moeda", link: "#/folha",
+                  detalhe: pm.status === "fechada" ? "folha fechada" : "prévia: folha ainda aberta" }] : [])
     ]) + `<div class="grade" style="margin-top:14px">` +
       cartao(barras({ titulo: `Consumo por centro de custo (${c.dias} dias)`, formato: "moeda", vazio: "Nenhum consumo no período.",
         dados: c.grupos.map(g => ({ rotulo: g.descricao, valor: g.valor, detalhe: `CC ${g.chave} · ${num(g.linhas)} linha(s) da SD3` })) })) +
       cartao(tabela({
         vazio: "Nenhum consumo nem bem depreciando nesta unidade.",
-        legenda: "Materiais do período e depreciação de um mês, lado a lado (períodos diferentes: não somar)",
+        legenda: pm ? `Materiais do período; depreciação e pessoal (${mesPessoal}) de um mês. Períodos diferentes: não somar a primeira coluna com as outras.`
+                    : "Materiais do período e depreciação de um mês, lado a lado (períodos diferentes: não somar)",
         colunas: [
           { rotulo: "Centro de custo", f: l => `${esc(l.descricao)}<span class="mut">${esc(l.cc)}</span>` },
           { rotulo: `Materiais (${c.dias} dias)`, n: true, f: l => moeda(l.consumo) },
-          { rotulo: "Depreciação/mês", n: true, f: l => moeda(l.depreciacao) }
+          { rotulo: "Depreciação/mês", n: true, f: l => moeda(l.depreciacao) },
+          ...(pm ? [{ rotulo: "Pessoal/mês", n: true, f: l => `${moeda(l.pessoal)}${l.pessoas ? `<span class="mut">${num(l.pessoas)} pessoa(s)</span>` : ""}` }] : [])
         ], linhas }), { titulo: "Custo do setor" }) + `</div>`;
   }));
 }
 
 // ---------- Por material (os 10 maiores) e por tipo ----------
+let seqMaterial = 0;
 async function material(el, app) {
   await comPeriodo(el, async (alvo, dias) => {
+    const minha = ++seqMaterial;
     alvo.innerHTML = carregando();
     const [rp, rt] = await Promise.all([
       app.chamar("GET", `/api/hm/v1/custos?dias=${dias}&agrupar=produto`),
       app.chamar("GET", `/api/hm/v1/custos?dias=${dias}&agrupar=tipo`)
     ]);
+    // trocou o período antes de chegar a resposta: a mais nova é que vale (como carregar() faz)
+    if (minha !== seqMaterial) return;
     const falha = [rp, rt].find(r => r.status !== 200);
     if (falha) { alvo.innerHTML = erroCaixa(`Não foi possível carregar (HTTP ${falha.status || "sem resposta"})`, falha); return; }
     {

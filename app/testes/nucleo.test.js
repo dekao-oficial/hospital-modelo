@@ -3,8 +3,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sistema } from "./ajuda.js";
 import { criarRoteador } from "../js/nucleo/roteador.js";
-import { arred, proximo, diasDaQuery } from "../js/nucleo/util.js";
+import { arred, proximo, diasDaQuery, semAcento, chaveBusca } from "../js/nucleo/util.js";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { somaDias, somaMeses, diasEntre, isoValido, idade } from "../js/nucleo/datas.js";
+import { DOMINIOS } from "../js/dominios/registro.js";
+import { ehConsumo } from "../js/dominios/financeiro.js";
 
 test("rota desconhecida = 404, metodo errado = 405", () => {
   const { chamar } = sistema();
@@ -104,4 +109,51 @@ test("parametro de rota com %XX invalido = 400 (antes estourava URIError fora da
   assert.match(g.corpo.erro, /^[\x20-\x7e]*$/);
   assert.equal(chamar("POST", "/api/hm/v1/internacoes/%ZZ/alta").status, 400);
   assert.equal(JSON.stringify(E), antes);
+});
+
+test("403 e codigos digitados errados saem sem acento (antes: \"Assistencial (enfermagem e medicos)\" com acento, \"Produto cao\"...)", () => {
+  const { chamar } = sistema();
+  const ASCII = /^[\x20-\x7e]*$/;
+  const respostas = [
+    chamar("GET", "/api/hm/v1/folha", undefined, { papel: "farmacia" }),                    // "Farmácia e almoxarifado"
+    chamar("GET", "/api/hm/v1/contabil/dre", undefined, { papel: "assistencial" }),          // "... e médicos"
+    chamar("GET", "/api/hm/v1/painel/complexo", undefined, { papel: "academico" }),
+    chamar("GET", `/api/hm/v1/saldo?produto=${encodeURIComponent("ação")}`),
+    chamar("GET", `/api/hm/v1/pacientes/${encodeURIComponent("joão")}`),
+    chamar("GET", `/api/hm/v1/alunos?curso=${encodeURIComponent("química")}`),
+    chamar("GET", `/api/hm/v1/projetos/${encodeURIComponent("pesquisação")}`),
+    chamar("POST", "/api/hm/v1/notificacoes", { ocorrencia: "2026-12-03", setor: "ção", tipo: "queda", dano: "leve", descricao: "Queda sem lesao no quarto." })
+  ];
+  for (const r of respostas) {
+    assert.ok(r.status >= 400, JSON.stringify(r.corpo));
+    assert.match(r.corpo.erro, ASCII);
+  }
+  assert.equal(respostas[0].status, 403);
+});
+
+test("semAcento e chaveBusca moram so no nucleo/util.js (antes: 8 copias com nomes diferentes)", () => {
+  assert.equal(semAcento("Cecília Guimarães, Luva nº 7,5"), "Cecilia Guimaraes, Luva no 7,5");
+  assert.equal(semAcento(undefined), "");
+  assert.equal(chaveBusca("  JOSÉ   da  Conceição "), "jose da conceicao");
+  const pasta = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../js/dominios");
+  for (const arq of fs.readdirSync(pasta))
+    assert.doesNotMatch(fs.readFileSync(path.join(pasta, arq), "utf8"), /\.normalize\(/, `${arq}: use semAcento/chaveBusca do nucleo/util.js`);
+});
+
+test("alertas e indicadores mostram a competencia como 12/2026, nunca 2026-12 (antes: Folha de 2026-12 ainda aberta)", () => {
+  const { E } = sistema();
+  // Força os dois alertas que citam a competência: consumo sem centro de custo hoje (Contabilidade)
+  // e, em janeiro/2027, a folha de dezembro ainda aberta (Folha)
+  const l = E.sd3.find(x => x.filial === "01" && ehConsumo(x));
+  E.sd3.push({ ...l, emissao: "2026-12-03", cc: "" });
+  const textos = [];
+  for (const hoje of ["2026-12-03", "2027-01-10"])
+    for (const filial of ["01", "02", "03", "04"])
+      for (const d of DOMINIOS) {
+        for (const a of (d.alertas ? d.alertas(E, filial, hoje) : [])) textos.push(a.texto);
+        for (const i of (d.indicadores ? d.indicadores(E, filial, hoje) : [])) textos.push(i.rotulo, i.detalhe || "");
+      }
+  assert.ok(textos.includes("Folha de 12/2026 ainda aberta: feche para gerar as guias e o líquido no financeiro"));
+  assert.ok(textos.some(t => /^1 fato\(s\) de 12\/2026 sem contabilizar/.test(t)));
+  assert.deepEqual(textos.filter(t => /\d{4}-\d{2}/.test(t)), []);
 });

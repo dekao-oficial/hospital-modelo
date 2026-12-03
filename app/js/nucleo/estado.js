@@ -5,7 +5,7 @@
  */
 import { DOMINIOS } from "../dominios/registro.js";
 
-export const VERSAO_ESTADO = 3;
+export const VERSAO_ESTADO = 4; // 4: RH, ambulatório, segurança do paciente e contabilidade (Sprint 9)
 
 export function criarEstado(hoje) {
   const E = {

@@ -34,6 +34,16 @@ O critério de prioridade é **o que quebra se a suposição estiver errada**.
 | 15 | App, estoque ([07-sistema-app.md](07-sistema-app.md)) | Ponto de pedido por unidade = indicadores de produto por filial, que sobrepõem o `B1_EMIN` (tabela SBZ) | TDN da SBZ e do parâmetro que liga os indicadores por filial |
 | 16 | App, demais módulos ([06-app.md](06-app.md)) | Compras, nota de entrada, financeiro e ativo fixo seriam as rotinas padrão chamadas por MsExecAuto, não código novo | TDN de cada rotina (nome e versão) e das alçadas de aprovação de compras |
 
+## Sprint 9: o que ficou sem confirmação
+
+| # | Onde | Suposição | Como eu confirmaria |
+|---|---|---|---|
+| 17 | RH ([04-fontes-tdn.md](04-fontes-tdn.md)) | Letras do `RA_SITFOLH` (situação na folha): o app não usa, mas eu as citaria numa conversa | Tabela 31 do SX5 no ambiente |
+| 18 | Contabilidade (`js/dominios/contabil.js`) | Códigos dos lançamentos padrão (650 nota de entrada, 666 consumo, 500/510 títulos, 520/530 baixas, 911 a 922 folha e ativo) | CT5 do ambiente: cada rotina tem os seus códigos |
+| 19 | Ambulatório (`js/dominios/agenda.js`) | Tabelas e rotinas da agenda do SIGAHSP (Gestão Hospitalar) | TDN do SIGAHSP, se o hospital usar o módulo |
+| 20 | RH, licença-maternidade | A Lei 15.371/2026 aparece na página da Lei 11.770 e eu não li o conteúdo | Ler a lei no planalto.gov.br antes de falar de prorrogação de licença |
+| 21 | Contabilidade | Rateio do custo de equipamento por setor seria por rateio contábil (citei o CTBA270 sem conferir) | TDN: qual rotina do SIGACTB faz o rateio; e como o hospital rateia hoje |
+
 ## O que já foi confirmado de forma indireta
 
 - **Variáveis do cabeçalho da MATA241 no PE** (`cTM`, `cCC`): um log de MsExecAuto da MATA241 no TDN mostra esses nomes, e o exemplo do PE MTA241PCO altera `cTm`. Mesmo assim, o PE testa com `Type()` e não bloqueia se não achar.

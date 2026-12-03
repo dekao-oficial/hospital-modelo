@@ -5,7 +5,8 @@
 import { esc, cabecalho, cartao, tabela, campo, botao } from "../ui.js";
 import { carregar, deuCerto } from "./comum.js";
 
-const PAPEL = { todos: "todos", gestor: "Gestão", assistencial: "Assistencial", farmacia: "Farmácia", suprimentos: "Suprimentos", financeiro: "Financeiro", academico: "Acadêmico" };
+const PAPEL = { todos: "todos", gestor: "Gestão", assistencial: "Assistencial", farmacia: "Farmácia", suprimentos: "Suprimentos", financeiro: "Financeiro", academico: "Acadêmico", rh: "RH" };
+const TEMA = [["auto", "Igual ao aparelho"], ["claro", "Claro"], ["escuro", "Escuro"]];
 
 export async function render(el, app) {
   const c = app.conexao;
@@ -20,6 +21,9 @@ export async function render(el, app) {
       ${campo({ id: "base", rotulo: "Endereço da API", valor: c.base, placeholder: "vazio = este mesmo endereço", ajuda: "Ex.: http://localhost:8080. O header tenantId vai como 01,<unidade>." })}
       <div class="acoes">${botao("Salvar conexão", { tipo: "submit" })}${botao("Reiniciar dados", { acao: "reiniciar", classe: "sec" })}</div></form>`,
       { titulo: "Conexão" }) +
+    cartao(`<form id="f-tema"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">Tema</legend>` +
+      TEMA.map(([v, r]) => `<label class="check"><input type="radio" name="tema" value="${v}"${app.tema === v ? " checked" : ""}> ${r}</label>`).join("") +
+      `</fieldset><p class="mut">Fica guardado só neste aparelho.</p></form>`, { titulo: "Aparência" }) +
     cartao(`<p>Um sistema para o complexo inteiro: <b>assistencial</b> (pacientes, leitos, centro cirúrgico, farmácia), <b>suprimentos</b> (estoque, compras, recebimento), ` +
       `<b>administrativo</b> (financeiro, custos, patrimônio) e <b>acadêmico</b> (ensino, estágios, pesquisa).</p>` +
       `<p>Cada unidade é uma <b>filial</b>, como no Protheus: produtos e fornecedores são compartilhados; centros de custo, estoque e financeiro são de cada unidade.</p>` +
@@ -27,6 +31,7 @@ export async function render(el, app) {
       `<p class="mut">Código: <a href="https://github.com/dekao-oficial/hospital-modelo" rel="noopener">github.com/dekao-oficial/hospital-modelo</a></p>`, { titulo: "O que é" }) +
     `</div><div id="r-cat"></div>`;
 
+  el.querySelector("#f-tema").addEventListener("change", e => app.definirTema(e.target.value));
   const f = el.querySelector("#f-con");
   f.addEventListener("submit", async e => {
     e.preventDefault();

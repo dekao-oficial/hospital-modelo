@@ -22,6 +22,8 @@ export const diasEntre = (de, ate) => {
 };
 
 export const inicioMes = iso => iso.slice(0, 8) + "01";
+/** Competência "2026-11" (ou data "2026-11-30") -> "11/2026": como aparece em texto de tela. */
+export const mesAno = c => `${c.slice(5, 7)}/${c.slice(0, 4)}`;
 
 // Data ISO válida de verdade (não aceita 2026-02-30)
 export function isoValido(s) {
@@ -34,4 +36,16 @@ export function isoValido(s) {
 export const idade = (nascimento, hoje) => {
   const [a1, m1, d1] = nascimento.split("-").map(Number), [a2, m2, d2] = hoje.split("-").map(Number);
   return a2 - a1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0);
+};
+
+// Último dia do mês da data ("2026-02-10" -> "2026-02-28")
+export const fimMes = iso => {
+  const [a, m] = iso.split("-").map(Number);
+  return isoDe(new Date(a, m, 0));
+};
+
+// Dia da semana (0 = domingo ... 6 = sábado)
+export const diaSemana = iso => {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(a, m - 1, d).getDay();
 };

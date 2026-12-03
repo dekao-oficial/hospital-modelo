@@ -25,12 +25,17 @@
   --s4:light-dark(#f2a600,#d28e05);
   /* estado: reservado, nunca vira "série 5" */
   --ok:#0aac23; --atencao:#fbb315; --grave:#f18a59; --critico:#dc3c3d;
+  /* vermelho de FUNDO com texto branco (botão perigoso, aviso crítico, contador): o --critico dá 4,4:1, este 5,5:1 */
+  --critico-fundo:#c42f30;
   --okbg:light-dark(#e6f7e9,#0c2a14); --atbg:light-dark(#fff6dd,#2e2509); --crbg:light-dark(#fde8e8,#3a1515); --infobg:light-dark(#e8f1fc,#0d2036);
   --raio:14px;
   --lateral:248px;
 }
 *{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
+/* scroll-padding: o que as telas rolam até (scrollIntoView, foco) não para embaixo do topo fixo nem,
+   no celular, atrás da barra inferior (antes o título do painel e o fim do aviso de erro ficavam escondidos) */
+html{-webkit-text-size-adjust:100%;scroll-padding-top:84px}
+@media (max-width:959px){html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
 h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0}
 h1{font-size:18px}
@@ -48,6 +53,11 @@ a{color:var(--emdk)}
 .topo .marca{display:flex;align-items:center;gap:10px;flex:1;text-decoration:none;color:inherit}
 .topo .marca svg{width:30px;height:30px;flex:none}
 .topo .marca small{display:block;font-weight:600;font-size:12px;opacity:.85;line-height:1.2}
+/* Nome no máximo em duas linhas e a unidade numa linha só (o resto vira "…"): com o nome quebrando em três
+   linhas o topo fixo comia 110 px da tela do celular; e, sem internet, o selo largo empurrava o nome por cima da lupa */
+.topo .marca > span{overflow:hidden}
+.topo .marca h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.topo .marca small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topo .ctx{display:flex;gap:8px;align-items:center}
 .topo select{font:inherit;font-size:13px;font-weight:600;padding:6px 8px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--emink) 30%,transparent);background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ink);max-width:170px}
 .icone-btn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;border:0;background:transparent;color:inherit;cursor:pointer;flex:none}
@@ -109,6 +119,7 @@ main:focus{outline:none}
 .chip.atencao{background:var(--atbg);border-color:var(--atencao)}
 .chip.critico{background:var(--crbg);border-color:var(--critico)}
 .chip.info{background:var(--infobg);border-color:var(--s1)}
+.nota{background:var(--infobg);border-left:4px solid var(--s1);border-radius:10px;padding:10px 14px;margin:12px 0 0;font-size:14px}
 .chip.ok::before{content:"✓"}
 .chip.atencao::before{content:"⚠"}
 .chip.critico::before{content:"⛔"}
@@ -121,7 +132,8 @@ a.kpi:hover{border-color:var(--emdk)}
 .kpi.critico{box-shadow:inset 4px 0 0 var(--critico)}
 .kpi.ok{box-shadow:inset 4px 0 0 var(--ok)}
 .kpi-rot{font-size:13px;color:var(--mut);font-weight:600}
-.kpi-val{font-size:clamp(18px,2.2vw + 10px,24px);font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi{container-type:inline-size}
+.kpi-val{font-size:clamp(17px,14cqi,24px);font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
 .kpi-det{font-size:12px;color:var(--mut)}
 .kpi-tom{font-size:12px;font-weight:600}
 
@@ -138,7 +150,7 @@ td .mut{display:block;font-size:12.5px}
 .segmentos::-webkit-scrollbar{display:none}
 .segmentos button{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--mut);padding:7px 12px;border-radius:9px;white-space:nowrap;cursor:pointer;flex:none}
 .segmentos button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .12)}
-.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--critico);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--critico-fundo);color:#fff;font-size:11px;line-height:18px;text-align:center}
 
 /* ---------- Formulários ---------- */
 form .linha{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
@@ -146,13 +158,13 @@ form .linha{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax
 .campo label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
 .campo small{display:block;color:var(--mut);font-size:12.5px;margin-top:3px}
 input,select,textarea{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
-input[type=checkbox]{width:auto}
+input[type=checkbox],input[type=radio]{width:auto;padding:0}
 textarea{resize:vertical}
 .check{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600;font-size:14px}
 button.go,button.sec,a.go{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:800;padding:11px 16px;border-radius:12px;cursor:pointer;text-decoration:none;border:1.5px solid transparent}
 button.go,a.go{background:var(--ink);color:var(--bg)}
 button.sec{background:var(--bg);color:var(--ink);border-color:var(--line)}
-button.go.perigo{background:var(--critico);color:#fff}
+button.go.perigo{background:var(--critico-fundo);color:#fff}
 button[disabled]{opacity:.6;cursor:progress}
 button.mini{font:inherit;font-size:13px;font-weight:600;padding:5px 10px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}
 button.mini:hover{border-color:var(--emdk)}
@@ -189,6 +201,8 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--emdk);
 .quadro .q.ocupado{border-color:var(--s1);background:var(--infobg)}
 .quadro .q.higienizacao{border-color:var(--atencao);background:var(--atbg)}
 .quadro .q.bloqueado{border-color:var(--critico);background:var(--crbg)}
+.quadro .q.encerrado{border-style:dashed;background:var(--soft)}
+.quadro .q.encerrado .mut{display:block}
 
 /* ---------- Gráficos ---------- */
 .grafico{margin:8px 0 0}
@@ -200,13 +214,13 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--emdk);
 .bar{display:block;height:12px;background:var(--s1);border-radius:0 4px 4px 0;cursor:default}
 .bar:hover,.bar:focus-visible{filter:brightness(1.12)}
 .bar-val{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pilha .seg{display:block;height:14px;font-size:10.5px;font-weight:600;line-height:14px;color:#fff;text-align:center;overflow:hidden;white-space:nowrap;cursor:default}
+/* número dentro do segmento em texto escuro: branco sobre o laranja (s2) dava 2,9:1 e sobre o azul (s1) 4,1:1 */
+.pilha .seg{display:block;height:14px;font-size:10.5px;font-weight:600;line-height:14px;color:#0d0f0e;text-align:center;overflow:hidden;white-space:nowrap;cursor:default}
 .pilha .seg:last-child{border-radius:0 4px 4px 0}
 .seg.s1,.sw.s1{background:var(--s1)}
 .seg.s2,.sw.s2{background:var(--s2)}
 .seg.s3,.sw.s3{background:var(--s3)}
 .seg.s4,.sw.s4{background:var(--s4)}
-.seg.s3,.seg.s4{color:#0d0f0e}
 .legenda{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-bottom:8px}
 .legenda span{display:inline-flex;align-items:center;gap:6px}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px}
@@ -223,7 +237,7 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--emdk);
 /* ---------- Avisos ---------- */
 #toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:60;display:grid;gap:8px;width:min(92vw,420px)}
 .toast{background:var(--ink);color:var(--bg);padding:11px 14px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:0 6px 20px rgb(0 0 0 / .25);animation:sobe .2s ease}
-.toast.critico{background:var(--critico);color:#fff}
+.toast.critico{background:var(--critico-fundo);color:#fff}
 .toast.atencao{background:var(--atencao);color:#1d1500}
 @keyframes sobe{from{opacity:0;transform:translateY(8px)}}
 @media (min-width:960px){#toasts{bottom:24px;left:auto;right:24px;transform:none}}
@@ -235,3 +249,83 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--emdk);
 
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 @media print{.topo,.lateral,.barra-inf,.veu,.contexto-mobile{display:none !important}main{margin:0;padding:0}}
+
+/* ---------- Escala de plantão e holerite ---------- */
+.dias{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));margin-top:12px}
+.dia{border:1.5px solid var(--line);border-radius:var(--raio);padding:10px 12px;background:var(--bg)}
+.dia.hoje{border-color:var(--emdk)}
+.dia h3{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;margin:0}
+.turno{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.turno.descoberto{border-top:3px solid var(--critico)}
+.turno-topo{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:600}
+.pessoas{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}
+.pessoas li{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:3px 0}
+.pessoas .nome small{color:var(--mut);font-size:12px;margin-left:6px}
+.pessoas li > span:last-child{display:flex;gap:6px;align-items:center}
+.pessoas li.fora{color:var(--mut)}
+.pessoas li.fora .nome{text-decoration:line-through}
+.acoes-turno{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button.mini.cobrir{border-color:var(--critico)}
+.holerite summary{margin-top:0;color:var(--emdk)}
+.holerite-tab{margin:6px 0 4px;font-size:13px;max-width:420px}
+.holerite-tab td{padding:4px 6px}
+.regras{margin:0;padding-left:18px;font-size:14px;display:grid;gap:4px}
+button.mini.trocar{border-color:transparent;background:none;color:var(--emdk);padding:3px 6px;text-decoration:underline}
+
+/* ---------- Contabilidade: DRE e balancete ---------- */
+table.dre .dre-grupo td{font-weight:700}
+table.dre .dre-conta td{font-size:13px;color:var(--mut)}
+table.dre .dre-conta td:first-child{padding-left:22px}
+table.dre .dre-total td{font-weight:800;border-top:2px solid var(--ink)}
+table.balancete .sintetica td{font-weight:700}
+table.balancete .nivel-2 td:first-child{padding-left:14px}
+table.balancete .nivel-3 td:first-child{padding-left:26px}
+table.balancete .nivel-4 td:first-child{padding-left:38px}
+table tfoot th,table tfoot td{border-top:2px solid var(--ink)}
+.cod{color:var(--mut);font-variant-numeric:tabular-nums;margin-right:8px}
+
+/* ---------- Busca global, atalhos do perfil e sem internet ---------- */
+.topo .busca-btn svg{width:22px;height:22px}
+dialog.busca{width:min(94vw,560px);max-width:none;margin:8vh auto auto;padding:14px}
+dialog.busca label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.busca-topo{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.busca-topo button.link{padding:0 0 6px}
+.busca-res{max-height:58vh;overflow:auto;margin-top:6px}
+.busca-res h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:12px 0 2px}
+.busca-res ul{list-style:none;margin:0;padding:0}
+.busca-res a{display:block;padding:8px 10px;border-radius:10px;text-decoration:none;color:var(--ink)}
+.busca-res a:hover,.busca-res a:focus-visible{background:var(--soft)}
+.busca-res small{display:block;color:var(--mut);font-size:12.5px}
+.atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.atalhos a,.busca-atalho{font:inherit;font-size:14px;font-weight:600;padding:7px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none;cursor:pointer}
+.atalhos a:hover,.busca-atalho:hover{border-color:var(--emdk)}
+kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--soft)}
+body.offline .topo{box-shadow:inset 0 -4px 0 var(--atencao)}
+body.offline .modo::after{content:" · sem internet"}
+
+/* ---------- Tabela vira cartões no celular ---------- */
+@media (max-width:640px){
+  /* Só as linhas e células da PRÓPRIA tabela (">"): uma tabela feita à mão dentro de uma célula
+     (o holerite dentro da lista de holerites) continua tabela, não vira cartões dentro do cartão */
+  table.cartoes > thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  table.cartoes,table.cartoes > tbody{display:block}
+  table.cartoes > tbody > tr{display:block;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:8px}
+  table.cartoes > tbody > tr > td{display:block;border:0;padding:3px 0;text-align:left}
+  table.cartoes > tbody > tr > td.n{text-align:left;white-space:normal}
+  /* rótulo à esquerda, valor à direita: o cartão fica baixo e dá para comparar descendo a lista */
+  /* (o conteúdo da célula vem dentro de .cel: assim ele é um bloco só na segunda coluna) */
+  table.cartoes > tbody > tr > td:not(:first-child)[data-rotulo]:not([data-rotulo=""]){display:grid;grid-template-columns:minmax(84px,38%) 1fr;gap:10px;align-items:baseline;border-top:1px solid var(--line);padding:5px 0}
+  table.cartoes > tbody > tr > td:not(:first-child)[data-rotulo]:not([data-rotulo=""])::before{content:attr(data-rotulo);font-size:12px;font-weight:600;color:var(--mut)}
+  table.cartoes > tbody > tr > td:first-child{font-size:15px}
+  table.cartoes > tbody > tr:hover > td{background:none}
+  table.cartoes > caption{display:block}
+  /* texto sem espaço (caminho da API no catálogo da tela Sobre) quebra em qualquer ponto: o cartão não rola de lado */
+  table.cartoes code{overflow-wrap:anywhere}
+
+  /* Cabeçalho do celular: mais espaço para o nome (o limite de linhas está na "Casca") */
+  .topo{gap:6px;padding-left:8px;padding-right:10px}
+  .topo .marca{gap:8px}
+  .topo .marca svg{width:26px;height:26px}
+  .topo .marca h1{font-size:15px}
+  body.offline .modo{white-space:normal;max-width:108px;text-align:center;line-height:1.15;border-radius:10px}
+}

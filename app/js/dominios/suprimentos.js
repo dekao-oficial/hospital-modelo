@@ -20,9 +20,9 @@
  * Fluxo: alerta de ponto de pedido -> solicitação (sugestão) -> aprovação -> pedido -> nota -> estoque + SE2.
  * Regra de ouro: CONFERIR TUDO antes e só depois gravar. Se algo falhar no meio, o roteador desfaz.
  */
-import { ok, erro, proximo, arred, texto, ehObjeto, diasDaQuery, somar } from "../nucleo/util.js";
+import { ok, erro, proximo, arred, texto, ehObjeto, diasDaQuery, somar, semAcento } from "../nucleo/util.js";
 import { somaDias, isoValido, inicioMes } from "../nucleo/datas.js";
-import { validaCC, descCC, criarTituloPagar, existe } from "./cadastros.js";
+import { validaCC, descCC, criarTituloPagar, existe, fornecedorCompras } from "./cadastros.js";
 import { gravarEntrada, alertasEstoque } from "./estoque.js";
 
 export const id = "suprimentos";
@@ -199,7 +199,7 @@ function conferirItens(E, itens) {
   for (const it of itens) {
     if (!ehObjeto(it) || typeof it.produto !== "string" || typeof it.quantidade !== "number")
       return { erro: erro(400, "Cada item precisa de produto (texto) e quantidade (numero).") };
-    if (!existe(E.produtos, it.produto)) return { erro: erro(422, `Produto ${it.produto} nao encontrado.`) };
+    if (!existe(E.produtos, it.produto)) return { erro: erro(422, `Produto ${semAcento(it.produto)} nao encontrado.`) };
     if (!qtdValida(it.quantidade)) return { erro: erro(422, `Quantidade invalida para ${it.produto} (maior que zero, ate ${MAX_QTD}, com ate 2 casas).`) };
     total.set(it.produto, arred((total.get(it.produto) || 0) + it.quantidade, 4));
   }
@@ -250,7 +250,7 @@ function conferirNota(E, filial, corpo, hoje) {
   const linhas = [], validadeLote = new Map(), soma = new Map();
   for (const it of itens) {
     const item = pc.itens.find(i => i.produto === it.produto);
-    if (!item) return { erro: erro(422, `Produto ${it.produto} nao consta no pedido ${pc.numero}.`) };
+    if (!item) return { erro: erro(422, `Produto ${semAcento(it.produto)} nao consta no pedido ${pc.numero}.`) };
     if (!qtdValida(it.quantidade)) return { erro: erro(422, `Quantidade invalida para ${it.produto} (maior que zero, com ate 2 casas).`) };
     let lote = "", validade = "";
     if (E.produtos[it.produto].rastro === "L") {
@@ -443,7 +443,7 @@ export const rotas = [
       if (lista.length > MAX_SOLICITACOES) return erro(400, `No maximo ${MAX_SOLICITACOES} solicitacoes por pedido.`);
       if (typeof corpo.fornecedor !== "string" || !corpo.fornecedor.trim()) return erro(400, "Informe o fornecedor (codigo, texto).");
       const fornecedor = corpo.fornecedor.trim();
-      if (!existe(E.fornecedores, fornecedor)) return erro(422, `Fornecedor ${fornecedor} nao encontrado.`);
+      if (!fornecedorCompras(E, fornecedor)) return erro(422, `Fornecedor ${semAcento(fornecedor)} nao encontrado entre os fornecedores de compras.`);
       const scs = [];
       for (const n of new Set(lista.map(x => x.trim()))) {
         const sc = sc1De(E, filial, n);

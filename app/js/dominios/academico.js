@@ -23,7 +23,7 @@
  *
  * Funções exportadas para outros domínios: projeto, consumoProjeto (base), curso, aluno, statusEstagio.
  */
-import { ok, erro, proximo, arred, somar, texto, ehObjeto, agrupar } from "../nucleo/util.js";
+import { ok, erro, proximo, arred, somar, texto, ehObjeto, agrupar, chaveBusca, semAcento } from "../nucleo/util.js";
 import { somaDias, somaMeses, diasEntre, isoValido } from "../nucleo/datas.js";
 import { validaCC, descCC, criarTituloReceber } from "./cadastros.js";
 
@@ -86,7 +86,6 @@ export const valorMensalidade = (c, a) => (pagaMensalidade(c) ? arred(c.mensalid
 const origemMens = comp => `MENS ${comp}`;
 const competenciaValida = s => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 const titulosMens = (E, comp) => E.se1.filter(t => t.filial === FACULDADE && t.origem === origemMens(comp));
-const semAcento = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const pctTexto = n => String(arred(n, 1)).replace(".", ",") + "%";
 const moedaTexto = n => "R$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const mesTexto = comp => `${comp.slice(5, 7)}/${comp.slice(0, 4)}`;
@@ -290,12 +289,12 @@ export const rotas = [
     papeis: ["academico", "financeiro"],
     descricao: "Alunos por curso, situacao ou busca por nome/RA, com mensalidade liquida e estagio atual",
     fn: ({ E, query, hoje }) => {
-      const codCurso = texto(query.curso), situacao = texto(query.situacao), busca = semAcento(texto(query.busca));
-      if (codCurso && !curso(E, codCurso)) return erro(404, `Curso ${codCurso} nao encontrado.`);
+      const codCurso = texto(query.curso), situacao = texto(query.situacao), busca = chaveBusca(texto(query.busca));
+      if (codCurso && !curso(E, codCurso)) return erro(404, `Curso ${semAcento(codCurso)} nao encontrado.`);
       if (situacao && !SITUACOES_ALUNO.includes(situacao)) return erro(400, "Parametro situacao deve ser ativo, trancado ou formado.");
       const alunos = E.alunos
         .filter(a => (!codCurso || a.curso === codCurso) && (!situacao || a.situacao === situacao) &&
-                     (!busca || semAcento(a.nome).includes(busca) || a.ra.includes(busca)))
+                     (!busca || chaveBusca(a.nome).includes(busca) || a.ra.includes(busca)))
         .sort((a, b) => a.curso.localeCompare(b.curso) || a.nome.localeCompare(b.nome, "pt-BR"))
         .map(a => enriquecerAluno(E, a, hoje));
       return ok({ alunos, total: alunos.length });
@@ -318,11 +317,11 @@ export const rotas = [
       if (ctx.filial !== FACULDADE) return erro(422, "Matricula eh da faculdade: use a unidade 04.");
       if (nome.length < 5 || nome.length > 60 || !nome.includes(" ")) return erro(422, "Informe nome e sobrenome do aluno (5 a 60 caracteres).");
       const c = curso(E, codCurso);
-      if (!c) return erro(422, `Curso ${codCurso} nao encontrado.`);
+      if (!c) return erro(422, `Curso ${semAcento(codCurso)} nao encontrado.`);
       if (periodo < 1 || periodo > c.duracaoSemestres) return erro(422, `Periodo deve ser de 1 a ${c.duracaoSemestres} no curso ${c.codigo}.`);
       if (!Number.isInteger(bolsa) || bolsa < 0 || bolsa > 100) return erro(422, "Bolsa deve ser um percentual inteiro de 0 a 100.");
       if (c.tipo === "residencia" && bolsa > 0) return erro(422, "Residente nao paga mensalidade: bolsa de desconto nao se aplica.");
-      const dup = E.alunos.find(a => a.curso === c.codigo && a.situacao !== "formado" && semAcento(a.nome) === semAcento(nome));
+      const dup = E.alunos.find(a => a.curso === c.codigo && a.situacao !== "formado" && chaveBusca(a.nome) === chaveBusca(nome));
       if (dup) return erro(409, `Ja existe aluno com este nome matriculado no curso ${c.codigo} (RA ${dup.ra}).`, { ra: dup.ra });
       const ocupadas = matriculados(E, c.codigo);
       if (ocupadas >= c.vagas) return erro(409, `Curso ${c.codigo} sem vagas (${ocupadas} de ${c.vagas} ocupadas).`);
@@ -508,7 +507,7 @@ export const rotas = [
     descricao: "Detalhe do projeto: consumo por material e os movimentos da SD3 com o codigo do projeto",
     fn: ({ E, params, hoje }) => {
       const p = projeto(E, params.codigo);
-      if (!p) return erro(404, `Projeto ${params.codigo} nao encontrado.`);
+      if (!p) return erro(404, `Projeto ${semAcento(params.codigo)} nao encontrado.`);
       const linhas = linhasProjeto(E, p.codigo);
       const porProduto = [...agrupar(linhas, l => l.produto)].map(([cod, ls]) => {
         const prod = E.produtos[cod] || {};
@@ -547,7 +546,7 @@ export const rotas = [
       if (erroCC) return erro(422, `${erroCC} (projetos sao da unidade 04)`);
       if (fim <= inicio) return erro(422, "A data de fim deve ser depois da data de inicio.");
       if (fim < hoje) return erro(422, "O projeto terminaria antes de hoje.");
-      const dup = E.projetos.find(p => p.status !== "encerrado" && semAcento(p.titulo) === semAcento(titulo));
+      const dup = E.projetos.find(p => p.status !== "encerrado" && chaveBusca(p.titulo) === chaveBusca(titulo));
       if (dup) return erro(409, `Ja existe o projeto ${dup.codigo} com este titulo.`, { codigo: dup.codigo });
 
       const p = { codigo: `PRJ${proximo(E, "PRJ", 3)}`, titulo, coordenador, filial: FACULDADE, centroCusto: cc, financiador,
@@ -564,7 +563,7 @@ export const rotas = [
     fn: ctx => {
       const { E, params, corpo, hoje } = ctx;
       const p = projeto(E, params.codigo);
-      if (!p) return erro(404, `Projeto ${params.codigo} nao encontrado.`);
+      if (!p) return erro(404, `Projeto ${semAcento(params.codigo)} nao encontrado.`);
       if (!ehObjeto(corpo) || !STATUS_PROJETO.includes(corpo.status)) return erro(400, "Informe o status: ativo, suspenso ou encerrado.");
       if (ctx.filial !== FACULDADE) return erro(422, "Projetos de pesquisa sao da faculdade: use a unidade 04.");
       const novo = corpo.status, antes = p.status;

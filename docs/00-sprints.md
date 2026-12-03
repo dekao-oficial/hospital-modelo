@@ -1,6 +1,6 @@
 # Sprints do projeto
 
-O projeto é organizado em **8 sprints curtas**, de um dia ou menos. Cada sprint tem objetivo, entregas e **critério de pronto**.
+O projeto é organizado em **sprints curtas**, de um dia ou menos. Cada sprint tem objetivo, entregas e **critério de pronto**.
 
 ## Critério de pronto (vale para toda sprint)
 
@@ -23,6 +23,7 @@ O projeto é organizado em **8 sprints curtas**, de um dia ou menos. Cada sprint
 | 6 | Defesa | seg 07/12 | Chegar na entrevista sabendo contar e defender o projeto | Roteiro de 10 min, banco de perguntas, revisão dos TODO | ✅ |
 | 7 | App rodando | qui 03/12 | Ver o app funcionando de verdade, no celular, chamando HTTP | App PWA, API simulada, testes, CI, GitHub Pages, revisão de código dos fontes ([06-app.md](06-app.md)) | ✅ |
 | 8 | Sistema do complexo | qui 03/12 | O app controlar o complexo inteiro: 3 hospitais e 1 faculdade | Núcleo com transação e auditoria, 9 módulos, 6 perfis, 15 telas ([07-sistema-app.md](07-sistema-app.md)) | ✅ |
+| 9 | Pessoas, ambulatório, qualidade e contabilidade | qui 03/12 | Fechar o ciclo do complexo: quem trabalha, quanto custa e como isso vira contabilidade | RH, escala, folha, ambulatório, segurança do paciente, contabilidade, busca global, tabelas no celular, checklist de decisões ([08-checklist.md](08-checklist.md)) | ✅ |
 
 ## Detalhe
 
@@ -104,6 +105,19 @@ O projeto é organizado em **8 sprints curtas**, de um dia ou menos. Cada sprint
   - telas carregadas só quando abertas; gráficos acessíveis (dica, "Ver tabela", estado com ícone e texto);
   - testes por módulo, testes de contrato e revisão geral de código.
 - **Pronto quando:** cada perfil, em cada unidade, conseguir fazer o seu trabalho de ponta a ponta no app, e o CI passar.
+
+### Sprint 9: Pessoas, ambulatório, qualidade e contabilidade
+- **Backlog:**
+  - RH: quadro por unidade, ficha, admissão, férias (períodos, terço, dobra), afastamentos, saúde ocupacional
+    (ASO, vacina), desligamento com rescisão simplificada;
+  - escala de plantão 12x36 com as regras de quem pode cobrir (interjornada, extras, ausências, função);
+  - folha: cálculo com INSS e IRRF de 2026, fechar e reabrir, holerite, títulos a pagar, custo por setor;
+  - ambulatório: grade calculada dos médicos do RH, marcar, confirmar, chegada, atender, falta, retorno gratuito;
+  - segurança do paciente: notificação (inclusive anônima), análise, Notivisa em 72 h, indicadores por pacientes-dia;
+  - contabilidade: plano de contas, LPs que leem os fatos dos módulos, razão, balancete e DRE por unidade e do complexo;
+  - UX: busca global, atalhos por perfil, tabelas em cartões no celular, tema claro/escuro, aviso sem internet;
+  - checklist do que o hospital precisa decidir antes de valer de verdade.
+- **Pronto quando:** o razão fechar (débito = crédito) em todas as unidades, cada regra legal tiver fonte, e o CI passar.
 
 ## Se atrasar
 O núcleo que não pode cair são as sprints 1 a 3. Depois, nesta ordem: relatório, GET, POST, job, app.

@@ -10,7 +10,7 @@
  *     a ser o de antes. É o mesmo papel do Begin Transaction + DisarmTransaction do ADVPL;
  *   - auditoria: toda gravação que deu certo fica registrada (quem, onde, o quê).
  */
-import { registrar } from "./util.js";
+import { registrar, semAcento } from "./util.js";
 
 export const PAPEIS = {
   gestor: "Gestão (acesso total)",
@@ -18,7 +18,8 @@ export const PAPEIS = {
   farmacia: "Farmácia e almoxarifado",
   suprimentos: "Compras e suprimentos",
   financeiro: "Financeiro e custos",
-  academico: "Ensino e pesquisa"
+  academico: "Ensino e pesquisa",
+  rh: "Pessoas (RH e departamento pessoal)"
 };
 
 const LIMITE_AUDITORIA = 300;
@@ -48,7 +49,7 @@ export function criarRoteador(dominios) {
     // Object.hasOwn: "constructor", "__proto__" e "toString" não são perfil nem unidade (vêm do header)
     if (!Object.hasOwn(PAPEIS, papel)) return { status: 403, corpo: { erro: `Perfil ${papel} nao existe.` } };
     if (r.papeis && papel !== "gestor" && !r.papeis.includes(papel))
-      return { status: 403, corpo: { erro: `O perfil ${PAPEIS[papel]} nao tem permissao para esta operacao.` } };
+      return { status: 403, corpo: { erro: `O perfil ${semAcento(PAPEIS[papel])} nao tem permissao para esta operacao.` } };
     if (!Object.hasOwn(E.filiais, filial)) return { status: 400, corpo: { erro: `Unidade ${filial} nao existe.` } };
 
     const achado = u.pathname.match(r.re);
@@ -57,7 +58,7 @@ export function criarRoteador(dominios) {
     catch { return { status: 400, corpo: { erro: "Parametro da rota mal formado (codificacao %XX invalida)." } }; }
     // dominios vai no ctx para o painel juntar alertas e indicadores de todos, sem importar um por um
     const ctx = { E, hoje, agora, filial, papel, params, corpo, query: Object.fromEntries(u.searchParams),
-                  registro: "", catalogo, dominios };
+                  registro: "", anonimo: false, catalogo, dominios };
 
     const executar = () => {
       try { return r.fn(ctx); }
@@ -74,7 +75,8 @@ export function criarRoteador(dominios) {
       return resp;
     }
     registrar(E.auditoria, {
-      quando: agora, papel, filial, rota: `${metodo} ${u.pathname}`, status: resp.status,
+      // anonimo: a rota pede para não guardar quem gravou (notificação anônima ao NSP: cultura não punitiva)
+      quando: agora, papel: ctx.anonimo ? "-" : papel, filial, rota: `${metodo} ${u.pathname}`, status: resp.status,
       resumo: ctx.registro || r.descricao
     }, LIMITE_AUDITORIA);
     return resp;

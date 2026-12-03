@@ -20,7 +20,10 @@ export function montarAbas(el, app, { id, titulo, lead = "", abas, sub }) {
   const visiveis = abas.filter(a => app.pode(a.papeis));
   const pedida = (sub || "").split("/")[0];
   const ativa = visiveis.some(a => a.id === pedida) ? pedida : visiveis[0].id;
-  el.innerHTML = cabecalho(titulo, lead) + (visiveis.length > 1 ? segmentos(visiveis, ativa, titulo) : "") + `<div class="aba"></div>`;
+  // Link (de um alerta, por exemplo) para uma aba que este perfil não vê: diz por que abriu outra
+  const escondida = pedida && pedida !== ativa ? abas.find(a => a.id === pedida) : null;
+  const aviso = escondida ? `<p class="nota" role="status">A aba “${esc(escondida.rotulo)}” é de outro perfil. Mostrando “${esc(visiveis.find(a => a.id === ativa).rotulo)}”.</p>` : "";
+  el.innerHTML = cabecalho(titulo, lead) + (visiveis.length > 1 ? segmentos(visiveis, ativa, titulo) : "") + aviso + `<div class="aba"></div>`;
   const seg = el.querySelector(".segmentos");
   if (seg) seg.addEventListener("click", e => {
     const b = e.target.closest("[data-seg]");
@@ -42,7 +45,7 @@ export const opcoesCC = (cad, filial, { todos = false } = {}) =>
 export const opcoesFiliais = (cad, exceto = "") =>
   Object.entries(cad.filiais).filter(([c]) => c !== exceto).map(([c, f]) => [c, `${f.sigla} · ${f.nome}`]);
 
-export const opcoesFornecedores = cad => Object.entries(cad.fornecedores).map(([c, f]) => [c, `${c} · ${f.nome}`]);
+export const opcoesFornecedores = cad => Object.entries(cad.fornecedores).filter(([, f]) => f.compras !== false).map(([c, f]) => [c, `${c} · ${f.nome}`]);
 
 export const nomeProduto = (cad, cod) => (cad.produtos[cod] ? cad.produtos[cod].desc : cod);
 export const nomeCC = (cad, filial, cod) => (cad.ccs[filial] && cad.ccs[filial][cod] ? cad.ccs[filial][cod].desc : "");

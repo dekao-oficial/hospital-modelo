@@ -29,6 +29,7 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 | 7 | Job agendado: alerta de materiais abaixo do estoque mínimo | [src/jobs/HMEST004.prw](src/jobs/HMEST004.prw) | ✅ |
 | 8 | App de celular (PWA) + API simulada com o mesmo contrato da API TLPP | [app/](app/) · [docs/06-app.md](docs/06-app.md) | ✅ |
 | 9 | Sistema do complexo: 4 unidades (filiais), 6 perfis, 15 telas, API simulada com transação e auditoria | [app/js/](app/js/) · [docs/07-sistema-app.md](docs/07-sistema-app.md) | ✅ |
+| 10 | Pessoas (RH, escala 12x36, folha), ambulatório, segurança do paciente e contabilidade gerada dos módulos; busca global e app no celular | [docs/07-sistema-app.md](docs/07-sistema-app.md) · [checklist de decisões](docs/08-checklist.md) | ✅ |
 
 ## Por onde começar
 
@@ -36,6 +37,7 @@ Um hospital consome materiais em cada cirurgia. Sem padrão, cada setor pede de 
 2. [src/movimentos/HMEST002.prw](src/movimentos/HMEST002.prw): o núcleo (requisição com FEFO, MsExecAuto e transação).
 3. [Decisões de projeto](docs/03-decisoes.md): o porquê de cada escolha e o que eu descartei.
 4. [Fontes no TDN](docs/04-fontes-tdn.md) e [pendências](docs/05-pendencias.md): o que foi conferido e o que eu confirmaria primeiro num ambiente.
+5. [Checklist](docs/08-checklist.md): o que o hospital precisa decidir antes de uma regra do app valer de verdade.
 
 A regra central: **uma regra só** (`U_HMRQKIT`) atende a tela do Protheus e a API, e tudo que mexe em estoque passa pela rotina padrão.
 
@@ -63,6 +65,7 @@ O que foi feito em cada etapa, de forma resumida, está no [diário de bordo](do
 │   ├── 05-pendencias.md          TODOs: o que confirmar primeiro num ambiente
 │   ├── 06-app.md                 app, API simulada, contrato e CI
 │   ├── 07-sistema-app.md         sistema do complexo: arquitetura, contratos, tabelas
+│   ├── 08-checklist.md           decisões que dependem do hospital (convenção, fiscal, NSP)
 │   └── diario.md                 diário de bordo (resumo de cada etapa)
 └── src/
     ├── cadastros/                MVC

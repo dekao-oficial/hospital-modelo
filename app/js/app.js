@@ -8,7 +8,7 @@
  * Toda tela recebe o objeto "app" (o contrato está em docs/07-sistema-app.md):
  *   app.chamar(metodo, caminho, corpo) -> Promise<{status, corpo}>   (igual nos dois modos)
  *   app.filial, app.papel, app.cad (cadastros), app.hoje, app.pode(papeis), app.navegar(hash)
- *   app.toast(msg, tom), app.confirmar(msg, opcoes), app.recarregarCadastros()
+ *   app.toast(msg, tom), app.confirmar(msg, opcoes), app.recarregarCadastros(), app.buscar()
  */
 import { TELAS, GRUPOS } from "./telas/registro.js";
 import { esc, toast, confirmar, instalarDicas, carregando, erroCaixa, botao } from "./ui.js";
@@ -19,7 +19,7 @@ const $ = s => document.querySelector(s);
 const ler = (chave, padrao) => { try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; } };
 const gravar = (chave, valor) => { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* modo privado */ } };
 
-const NOMES_PAPEL = { gestor: "Gestão", assistencial: "Assistencial", farmacia: "Farmácia", suprimentos: "Suprimentos", financeiro: "Financeiro", academico: "Acadêmico" };
+const NOMES_PAPEL = { gestor: "Gestão", assistencial: "Assistencial", farmacia: "Farmácia", suprimentos: "Suprimentos", financeiro: "Financeiro", academico: "Acadêmico", rh: "RH" };
 // Atalhos da barra inferior (celular), por perfil: o que cada um mais usa
 const ATALHOS = {
   gestor: ["painel", "leitos", "estoque", "financeiro"],
@@ -27,8 +27,22 @@ const ATALHOS = {
   farmacia: ["painel", "farmacia", "estoque", "recebimento"],
   suprimentos: ["painel", "estoque", "compras", "recebimento"],
   financeiro: ["painel", "financeiro", "custos", "patrimonio"],
-  academico: ["painel", "ensino", "pesquisa", "estoque"]
+  academico: ["painel", "ensino", "pesquisa", "estoque"],
+  rh: ["painel", "rh", "escala", "folha"]
 };
+
+// Tema: "auto" segue o aparelho; claro/escuro fixam (o CSS usa light-dark(), então basta o color-scheme da raiz)
+const TEMAS = ["auto", "claro", "escuro"];
+// A barra do navegador/sistema no celular (meta theme-color) acompanha o topo: verde claro ou o verde-noite do tema escuro
+const escuroNoAparelho = matchMedia("(prefers-color-scheme: dark)");
+const aplicarTema = t => {
+  document.documentElement.style.colorScheme = t === "claro" ? "light" : t === "escuro" ? "dark" : "";
+  const escuro = t === "escuro" || (t !== "claro" && escuroNoAparelho.matches);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", escuro ? "#0b3d2a" : "#00a86b");
+};
+aplicarTema(ler("hm-tema", "auto"));
+escuroNoAparelho.addEventListener("change", () => aplicarTema(ler("hm-tema", "auto")));
 
 const sessao = { filial: "01", papel: "gestor", ...ler("hm-sessao", {}) };
 let conexao = ler("hm-conexao", null); // {modo: "demo" | "api", base}
@@ -92,6 +106,10 @@ const app = {
   pode,
   navegar: hash => { if (location.hash === hash) renderizar(); else location.hash = hash; },
   toast, confirmar, recarregarCadastros,
+  get tema() { const t = ler("hm-tema", "auto"); return TEMAS.includes(t) ? t : "auto"; },
+  definirTema(t) { if (!TEMAS.includes(t)) return; gravar("hm-tema", t); aplicarTema(t); },
+  // Busca global (lupa do alto ou "/"): o módulo só é baixado na primeira vez
+  async buscar() { if (!cad) return; (await import("./busca.js")).abrirBusca(app); },
   // Troca a unidade (como o seletor do alto) e, se pedido, vai para outra tela
   trocarFilial(filial, hash = location.hash) {
     if (!cad || !cad.filiais[filial]) return false;
@@ -127,6 +145,7 @@ function seletores(sufixo) {
 function desenharCasca() {
   const un = cad ? cad.filiais[sessao.filial] : null;
   $("#abrirMenu").innerHTML = icone("menu");
+  $("#abrirBusca").innerHTML = icone("lupa");
   $("#marca").innerHTML = `${icone("cruz")}<span><h1>Complexo Hospital Modelo</h1><small>${un ? esc(un.nome) : "Sistema integrado"}</small></span>`;
   $("#ctxDesk").innerHTML = seletores("d");
   $("#ctxMobile").innerHTML = seletores("m");
@@ -146,7 +165,7 @@ function desenharCasca() {
   $("#fecharMenu").addEventListener("click", fecharMenu);
 
   const atalhos = (ATALHOS[sessao.papel] || ATALHOS.gestor).map(id => TELAS.find(t => t.id === id)).filter(t => t && pode(t.papeis));
-  $("#barraInf").innerHTML = atalhos.map(t => `<a href="#/${t.id}" data-tela="${t.id}">${icone(t.icone)}<span>${esc(t.titulo.split(" ")[0])}</span></a>`).join("") +
+  $("#barraInf").innerHTML = atalhos.map(t => `<a href="#/${t.id}" data-tela="${t.id}">${icone(t.icone)}<span>${esc(t.curto || t.titulo.split(" ")[0])}</span></a>`).join("") +
     `<button type="button" id="maisMenu" aria-controls="lateral" aria-expanded="false">${icone("mais")}<span>Menu</span></button>`;
   $("#barraInf").style.gridTemplateColumns = `repeat(${atalhos.length + 1},1fr)`;
   $("#maisMenu").addEventListener("click", abrirMenu);
@@ -250,10 +269,26 @@ async function iniciar() {
   document.addEventListener("change", trocarContexto);
   $("#abrirMenu").addEventListener("click", abrirMenu);
   $("#veu").addEventListener("click", fecharMenu);
-  document.addEventListener("keydown", e => { if (e.key === "Escape") fecharMenu(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") fecharMenu();
+    // "/" abre a busca, menos quando a pessoa está digitando num campo
+    const digitando = e.target.closest && e.target.closest("input,textarea,select,[contenteditable]");
+    if (e.key === "/" && !digitando && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector("dialog[open]")) { e.preventDefault(); app.buscar(); }
+  });
+  $("#abrirBusca").addEventListener("click", () => app.buscar());
+  // Sem internet: no modo API nada grava; no modo demonstração o app segue (tudo roda no aparelho)
+  const rede = () => {
+    document.body.classList.toggle("offline", !navigator.onLine);
+    if (!navigator.onLine) toast(conexao && conexao.modo === "api" ? "Sem internet: a API não responde até a conexão voltar." : "Sem internet: a demonstração continua funcionando neste aparelho.", "atencao");
+  };
+  window.addEventListener("offline", rede);
+  window.addEventListener("online", () => { document.body.classList.remove("offline"); toast("Conexão de volta.", "ok"); });
   window.addEventListener("hashchange", () => { renderizar(); window.scrollTo(0, 0); $("#conteudo").focus({ preventScroll: true }); });
   await prepararConexao();
   await iniciarDados();
+  if (!navigator.onLine) rede(); // abriu já sem internet (o app veio do cache do service worker)
+  // a busca é baixada à parte; buscá-la agora evita perder as primeiras letras digitadas depois do "/"
+  setTimeout(() => import("./busca.js").catch(() => {}), 1500);
   // Versão nova do app: é o próprio sw.js que recarrega as janelas abertas (funciona até em página da versão antiga)
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

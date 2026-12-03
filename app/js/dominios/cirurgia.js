@@ -11,7 +11,7 @@
  *   - dispensar a prescrição = planejarItens + gravarSaida com TM 502, CC do setor da internação e o paciente na SD3.
  * Regra de ouro: conferir tudo antes, gravar depois. Se algo falhar no meio, o roteador desfaz (transação).
  */
-import { ok, erro, proximo, texto, ehObjeto, diasDaQuery, arred } from "../nucleo/util.js";
+import { ok, erro, proximo, texto, ehObjeto, diasDaQuery, arred, semAcento, chaveBusca } from "../nucleo/util.js";
 import { somaDias, isoValido, idade } from "../nucleo/datas.js";
 import { descCC, validaCC, existe } from "./cadastros.js";
 import { disponivel, planejarItens, gravarSaida, novoDoc, requisitarKit, descricaoItem, TM_DISPENSACAO } from "./estoque.js";
@@ -36,8 +36,6 @@ const TAM_PROCEDIMENTO = 60, TAM_TEXTO = 120, MAX_ITENS_PRESCRICAO = 20;
 
 const temCentro = filial => !!SALAS[filial];
 const sala = (filial, cod) => (SALAS[filial] || []).find(([s]) => s === cod);
-const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
-const normal = s => semAcento(s).toLowerCase().trim();
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // ---------- Regras que valem para mais de uma rota ----------
@@ -56,11 +54,11 @@ function situacaoKit(E, filial, codKit, hoje) {
 // Segurança do paciente: alguma alergia dele aparece na descrição de um produto? (Dipirona, Iodo...)
 export function alergiaConflito(E, pac, itens) {
   for (const a of (pac && pac.alergias) || []) {
-    const palavra = normal(a);
+    const palavra = chaveBusca(a);
     if (!palavra) continue;
     for (const it of itens) {
       const p = E.produtos[it.produto];
-      if (p && normal(p.desc).includes(palavra)) return { alergia: a, produto: it.produto, descricao: p.desc };
+      if (p && chaveBusca(p.desc).includes(palavra)) return { alergia: a, produto: it.produto, descricao: p.desc };
     }
   }
   return null;
@@ -488,7 +486,7 @@ export const rotas = [
       const itens = [];
       for (const it of corpo.itens) {
         const produto = it.produto.trim(), p = existe(E.produtos, produto) && E.produtos[produto];
-        if (!p) return erro(422, `Produto ${produto} nao encontrado.`);
+        if (!p) return erro(422, `Produto ${semAcento(produto)} nao encontrado.`);
         if (p.tipo !== "ME") return erro(422, `${produto} nao eh medicamento: material sai pela requisicao do setor.`);
         if (!(it.quantidade > 0) || arred(it.quantidade, 2) !== it.quantidade || it.quantidade > 999)
           return erro(422, `Quantidade invalida para ${produto} (maior que zero, ate 999, ate 2 casas).`);

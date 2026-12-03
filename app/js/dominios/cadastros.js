@@ -7,7 +7,7 @@
  *   - produtos (SB1), kits (ZZ1/ZZ2) e fornecedores (SA2) são COMPARTILHADOS entre as unidades;
  *   - centros de custo (CTT) são EXCLUSIVOS: cada unidade tem os seus.
  */
-import { ok, proximo, arred } from "../nucleo/util.js";
+import { ok, proximo, arred, semAcento } from "../nucleo/util.js";
 import { PAPEIS } from "../nucleo/roteador.js";
 
 export const id = "cadastros";
@@ -97,7 +97,12 @@ const FORNECEDORES = {
   "000002": { nome: "Farmacêutica Exemplo S.A.", prazo: 35 },
   "000003": { nome: "Têxtil Cirúrgica Modelo Ltda", prazo: 28 },
   "000004": { nome: "Equipamentos Médicos Exemplo Ltda", prazo: 45 },
-  "000005": { nome: "Suturas e Materiais Fictícios Ltda", prazo: 30 }
+  "000005": { nome: "Suturas e Materiais Fictícios Ltda", prazo: 30 },
+  // Credores da folha (RH): não vendem material, não entram em compra nem em manutenção
+  "000006": { nome: "Funcionários (folha, férias e rescisões)", prazo: 0, compras: false },
+  "000007": { nome: "Recolhimento do FGTS", prazo: 0, compras: false },
+  "000008": { nome: "Recolhimento do INSS (previdência)", prazo: 0, compras: false },
+  "000009": { nome: "Recolhimento do IRRF (Receita)", prazo: 0, compras: false }
 };
 
 export function semente(E) {
@@ -114,6 +119,9 @@ export function semente(E) {
 // Sem isso "constructor", "toString" ou "__proto__" achariam coisas do Object.prototype.
 export const existe = (colecao, cod) => typeof cod === "string" && !!colecao && Object.hasOwn(colecao, cod);
 
+// Fornecedor de compras e serviços (os credores da folha ficam de fora)
+export const fornecedorCompras = (E, cod) => existe(E.fornecedores, cod) && E.fornecedores[cod].compras !== false;
+
 export const produto = (E, cod) => (existe(E.produtos, cod) ? E.produtos[cod] : undefined);
 export const descCC = (E, filial, cod) => (existe(E.ccs[filial], cod) ? E.ccs[filial][cod].desc : "");
 
@@ -122,7 +130,7 @@ export const descCC = (E, filial, cod) => (existe(E.ccs[filial], cod) ? E.ccs[fi
 export function validaCC(E, filial, cod) {
   if (!cod) return "Informe o centro de custo do setor.";
   const c = existe(E.ccs[filial], cod) && E.ccs[filial][cod];
-  if (!c) return `Centro de custo ${cod} nao existe.`;
+  if (!c) return `Centro de custo ${semAcento(cod)} nao existe.`; // o código veio do pedido: sem acento na mensagem
   if (c.classe !== "2") return `Centro de custo ${cod} eh sintetico (agrupador). Use um centro de custo analitico.`;
   if (c.bloq) return `Centro de custo ${cod} esta bloqueado.`;
   return "";

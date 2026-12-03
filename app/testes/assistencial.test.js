@@ -32,7 +32,7 @@ test("GET /pacientes: busca por nome (sem acento, varias palavras) e por prontua
   assert.equal(p.internacao.dias, diasEntre(int.entrada, HOJE));
 
   const comAcento = E.pacientes.find(x => /[áéíóúâêôãõç]/i.test(x.nome));
-  const [primeiro, , ultimo] = comAcento.nome.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(" ");
+  const [primeiro, , ultimo] = comAcento.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(" ");
   const porNome = chamar("GET", `${API}/pacientes?busca=${encodeURIComponent(primeiro + " " + ultimo)}`).corpo.pacientes;
   assert.ok(porNome.some(x => x.prontuario === comAcento.prontuario), "busca sem acento acha nome com acento");
 

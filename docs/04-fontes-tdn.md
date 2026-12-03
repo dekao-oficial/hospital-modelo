@@ -217,3 +217,62 @@ Nesta sprint o TDN recusou leitura automática (HTTP 403). O que está abaixo fo
 | `COALESCE` no `LEFT JOIN` | ✅ | SQL padrão (SQL Server, Oracle, PostgreSQL); não é função do Protheus | |
 | Como a MATA241 trata `D3_DOC` repetido | ❌ | `TODO` | |
 
+
+## Sprint 9: RH, contabilidade e regras legais (conferido em 03/12/2026)
+
+O TDN recusa leitura automática (HTTP 403). Por isso, nomes de tabela e rotina foram conferidos numa
+cópia pública do dicionário SX2/SX3 (sempreju.com.br, não oficial, mas é o próprio dicionário) e em
+boletins técnicos da TOTVS citados pela busca. As regras legais foram conferidas em planalto.gov.br,
+gov.br e stf.jus.br.
+
+### Tabelas e rotinas do RH (SIGAGPE, SIGAPON, SIGAMDT)
+
+| Item | Resultado | O que vale | Fonte |
+|---|---|---|---|
+| SRA Funcionários (RA_MAT, RA_NOME, RA_CC, RA_CODFUNC, RA_SALARIO, RA_ADMISSA) | confirmado | Rotina GPEA010; chave RA_FILIAL+RA_MAT | [SRA](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_sra.html) |
+| Valores do RA_SITFOLH | **não encontrado** | O campo existe (C 1, tabela 31 do SX5); a lista de letras não foi confirmada. O app não usa as letras | mesma |
+| RA_CATFUNC | confirmado em parte | M mensalista, H horista, C comissionista, D diarista, S semanalista, T tarefeiro (tabela 28 do SX5) | [boletim GPE](https://tdn.totvs.com/download/attachments/396661364/GPE_BT_Horistas%20com%20Jornada%20Variavel_BRA_TIMBC9.pdf?api=v2) |
+| SRJ Funções | confirmado | GPEA030 | [SRJ](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_srj.html) |
+| SQ3 Cargos | confirmado | Rotina CSAA120 (Cargos e Salários), não do GPE | [SQ3](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_sq3.html) |
+| SR8 afastamentos | confirmado | Nome oficial "Controle de Ausências", GPEA240 | [SR8](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_sr8.html) |
+| SRF dias de direito | confirmado | "Programação de Férias" (GPEA050) | [SRF](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_srf.html) |
+| SRH / SRG / SRR | **corrigido** | SRH é só o cabeçalho de **férias**; rescisão é **SRG** (GPEM040); SRR são os itens das duas | [SRG](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_srg.html) |
+| SRV Verbas | confirmado | GPEA040 | [SRV](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_srv.html) |
+| SRC / SRD | confirmado | SRC "Movimento do Período" (V12); SRD "Histórico de Movimentos" | [SRC](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_src.html) |
+| Tabelas de INSS e IRRF | confirmado | RCB/RCC (GPEA310/GPEA320); INSS = tabela auxiliar **S001**, IRRF = **S002** | [Tira-dúvidas RH](https://tdn.totvs.com.br/download/attachments/758499600/Tira%20Duvidas%20Suporte%20RH%20Protheus%20-%20Tema%20Orienta%C3%A7%C3%B5es%20de%20Confer%C3%AAncia%20Folha%20e%20eSocial.pdf?api=v2) |
+| SR6, SPJ, SP8, SPC, SPI | confirmado | Turnos (GPEA080), Horário Padrão (PONA080), Marcações (PONA040), Apontamentos, Banco de Horas (PONA200) | [SPI](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_spi.html) |
+| GPEM020, GPEM030, GPEM040, GPEA240 | confirmado | Cálculo da folha, cálculo de férias, rescisão, ausências | [boletim GPE](https://tdn.totvs.com.br/download/attachments/185751306/GPE_BT_INSS_RATEIO_BRA_TQTRPY.pdf?api=v2) |
+| GPEM110 | confirmado | Contabilização (Miscelânea > Fechamentos) | [boletim GPE](https://tdn.totvs.com.br/download/attachments/73082235/GPE_BT_Ajustes%20na%20Contabiliza%C3%A7%C3%A3o%20de%20Provis%C3%B5es%20Rateadas_BRA_TEUOTJ.pdf?api=v2) |
+| Títulos da folha | **corrigido** | **GPEM650** gera os títulos, GPEM660 mantém, **GPEM670** integra com o Financeiro (FINA050) | [boletim GPE](https://tdn.totvs.com.br/download/attachments/59441800/GPE_BT_Criacao%20de%20parametro%20para%20impedir%20exclusao%20de%20titulos%20do%20SIGAGPE%20gerados%20no%20Financeiro_ALL_TEGYY0.pdf?api=v2) |
+| PONM010 | confirmado | Leitura e apontamento das marcações | [Tira-dúvidas Ponto](https://tdn.totvs.com/download/attachments/550307175/Tira%20Duvidas%20Suporte%20Plataformas%20RH%20-%20Ponto%20Eletr%C3%B4nico%20-%20Leitura%20e%20Apontamento%2015082024.pdf.pdf?api=v2) |
+| TMY / TM5 | confirmado | ASO (MDTA200) e exames do funcionário | [TM5](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_tm5.html) |
+
+### Contabilidade (SIGACTB)
+
+| Item | Resultado | O que vale | Fonte |
+|---|---|---|---|
+| CT1, CT2, CT5, CTT | confirmado | Plano de contas (CTBA020), lançamentos, lançamento padrão (CTBA080), centro de custo | [CT5](https://sempreju.com.br/tabelas_protheus/tabelas/tabela_ct5.html) |
+| CTBA102 | código certo, nome diferente | Título oficial "Lanç. Contab. Autom." | [boletim CTB](https://tdn.totvs.com.br/download/attachments/63276047/CTB_Historico%20Capa%20de%20Lote_TDOG88.pdf?api=v2) |
+| CTBA190 | confirmado | Reprocessamento de saldos | mesma |
+| DRE | **corrigido** | **CTBR510** é a DRE; CTBR500 é o Balanço Patrimonial. Visão gerencial: CTS, montada no CTBA161 | [boletim CTB](https://tdn.totvs.com/download/attachments/23200352/CTB_Personalizacao%20dos%20Relatorios%20Contabeis%20_BRA_TEWGFD.pdf?api=v2) |
+| Códigos de LP por rotina (650, 666, 500, 510...) | **não confirmado** | O app usa códigos no estilo do padrão; cada um precisa ser conferido no CT5 do ambiente | — |
+
+### Regras legais usadas no app
+
+| Regra | Onde no app | Fonte |
+|---|---|---|
+| Férias em até 3 períodos (um ≥ 14 dias, os outros ≥ 5), com concordância (CLT 134 §1) | férias | [CLT](https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm) |
+| Férias não começam nos 2 dias antes de feriado ou DSR (CLT 134 §3): o app confere o DSR (domingo); feriado depende do calendário | férias | CLT |
+| Pagamento das férias até 2 dias antes (CLT 145); fora do concessivo, em dobro (CLT 137) | férias, alertas | CLT |
+| Interjornada de 11 horas (CLT 66); 12x36 por acordo escrito ou coletivo (CLT 59-A) | escala | CLT |
+| Salário até o 5º dia útil (CLT 459 §1); sábado conta como dia útil (**IN MTP 2/2021 art. 14, I**; a IN SRT 1/1989 foi revogada) | folha | [IN MTP 2/2021](https://www.normasbrasil.com.br/norma/instrucao-normativa-2-2021_422781.html) |
+| Rescisão paga em 10 dias (CLT 477 §6); aviso de 30 + 3 por ano, até 90 (Lei 12.506/2011) | desligamento | [Lei 12.506](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12506.htm) |
+| Empresa paga os 15 primeiros dias de afastamento; INSS a partir do 16º (Lei 8.213 art. 60) | afastamentos | [Lei 8.213](https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm) |
+| CAT até o 1º dia útil seguinte; óbito, de imediato (Lei 8.213 art. 22) | afastamento por acidente | Lei 8.213 |
+| FGTS 8% até o dia 20 (Lei 8.036 art. 15); FGTS, INSS e IRRF **antecipam** quando o dia 20 não é útil | folha | [Lei 8.036](https://www.planalto.gov.br/ccivil_03/leis/l8036consol.htm), [Lei 8.212 art. 30 §2](https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm), [Lei 11.196 art. 70](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2005/lei/l11196.htm) |
+| INSS 2026 progressivo (7,5% até 1.621,00 · 9% · 12% · 14% até o teto de 8.475,55); salário mínimo R$ 1.621 | folha | [INSS](https://www.gov.br/inss/pt-br/direitos-e-deveres/inscricao-e-contribuicao/tabela-de-contribuicao-mensal) |
+| IRRF 2026 com o redutor da Lei 15.270/2025 (zera até R$ 5.000, reduz até R$ 7.350) | folha | [Receita Federal](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026) |
+| Vacinação gratuita (NR-32 item 32.2.4.17.1) | saúde ocupacional | [NR-32](https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/norma-regulamentadora-no-32-nr-32) |
+| Insalubridade 10/20/40% do salário mínimo (CLT 192), base em discussão (STF SV 4, Tema 25) | folha | [STF](https://portal.stf.jus.br/jurisprudencia/sumariosumulas.asp?base=26&sumula=1195) |
+| Licença-maternidade de 120 dias (CLT 392); 180 só com adesão ao Empresa Cidadã (Lei 11.770/2008), decisão no checklist. A Lei 15.371/2026, citada na página, não foi lida | afastamentos | [Lei 11.770](https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2008/lei/l11770.htm) |
+| Óbito por incidente notificado em 72 h; demais, mensalmente até o 15º dia útil (RDC ANVISA 36/2013) | segurança do paciente | [RDC 36/2013](https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2013/rdc0036_25_07_2013.html) |

@@ -16,6 +16,13 @@ export function proximo(E, chave, tamanho = 6) {
 export const ok = (corpo, status = 200) => ({ status, corpo });
 export const erro = (status, mensagem, extra = {}) => ({ status, corpo: { erro: mensagem, ...extra } });
 
+// Tira os acentos ("Cecília" -> "Cecilia"): o NFKD separa a letra da marca (í = i + acento) e ainda troca os
+// caracteres de compatibilidade ("nº" -> "no"); depois apaga as marcas (bloco Unicode 0300 a 036F).
+// Serve para as mensagens da API (ASCII, como os fontes ADVPL) e, via chaveBusca, para comparar e buscar.
+export const semAcento = s => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+// Chave de comparação e de busca: sem acento, minúscula e com espaços simples ("  José  Dias" -> "jose dias")
+export const chaveBusca = s => semAcento(s).toLowerCase().replace(/\s+/g, " ").trim();
+
 // Leitura defensiva do corpo JSON
 export const texto = v => (typeof v === "string" ? v.trim() : "");
 export const ehObjeto = v => !!v && typeof v === "object" && !Array.isArray(v);

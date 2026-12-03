@@ -6,7 +6,28 @@ import { esc, kpis, cartao, tabela, barras, chip, iconeTom, vazio, num, formatar
 import { carregar, podeAbrir } from "./comum.js";
 
 const NOME_DOMINIO = { estoque: "Estoque", assistencial: "Assistencial", cirurgia: "Centro cirúrgico e farmácia", suprimentos: "Suprimentos",
-  financeiro: "Financeiro e custos", patrimonio: "Patrimônio", academico: "Ensino e pesquisa" };
+  financeiro: "Financeiro e custos", patrimonio: "Patrimônio", academico: "Ensino e pesquisa", rh: "Pessoas", agenda: "Ambulatório",
+  qualidade: "Segurança do paciente", contabil: "Contabilidade" };
+// Atalhos do dia a dia de cada perfil (o link some se o perfil não abre a tela)
+const ATALHOS = {
+  gestor: [["Resultado do mês", "#/contabil/dre"], ["Mapa de leitos", "#/leitos/mapa"], ["Escala de plantão", "#/escala"], ["Segurança do paciente", "#/qualidade/indicadores"]],
+  assistencial: [["Internar", "#/leitos/internar"], ["Agendar cirurgia", "#/cirurgias/agendar"], ["Marcar consulta", "#/agenda/marcar"], ["Escala de plantão", "#/escala"], ["Notificar incidente", "#/qualidade/notificar"]],
+  farmacia: [["Prescrições a dispensar", "#/farmacia/pendentes"], ["Lançar nota", "#/recebimento/lancar"], ["Notificar incidente", "#/qualidade/notificar"]],
+  suprimentos: [["Solicitações", "#/compras/solicitacoes"], ["Aprovar", "#/compras/aprovar"], ["Pedidos", "#/compras/pedidos"], ["Notificar incidente", "#/qualidade/notificar"]],
+  financeiro: [["Contas a pagar", "#/financeiro/pagar"], ["Contas a receber", "#/financeiro/receber"], ["Resultado do mês", "#/contabil/dre"], ["Folha do mês", "#/folha"]],
+  academico: [["Alunos", "#/ensino/alunos"], ["Estágios", "#/ensino/estagios"], ["Projetos", "#/pesquisa"], ["Notificar incidente", "#/qualidade/notificar"]],
+  rh: [["Férias", "#/rh/ferias"], ["Cobrir plantões", "#/escala"], ["Folha do mês", "#/folha"], ["Admitir", "#/rh/admitir"], ["Notificar incidente", "#/qualidade/notificar"]]
+};
+// Telas que só existem num hospital: na faculdade (sem leitos, ambulatório, escala nem NSP) o atalho levaria
+// a um "não há nesta unidade". Some, como o link de tela que o perfil não abre.
+const SO_HOSPITAL = ["leitos", "cirurgias", "farmacia", "agenda", "escala", "qualidade"];
+const atalhos = app => {
+  const hospital = app.unidade && app.unidade.tipo === "hospital";
+  const lista = (ATALHOS[app.papel] || ATALHOS.gestor)
+    .filter(([, link]) => podeAbrir(app, link) && (hospital || !SO_HOSPITAL.includes(link.split("/")[1])));
+  return `<nav class="atalhos" aria-label="Atalhos do perfil">${lista.map(([t, link]) => `<a href="${esc(link)}">${esc(t)}</a>`).join("")}` +
+    `<button type="button" class="busca-atalho" data-buscar>Buscar <kbd>/</kbd></button></nav>`;
+};
 const TOM_TEXTO = { critico: "crítico", atencao: "atenção", info: "informação" };
 
 // Alertas de todos os módulos aparecem para todos; o link só quando o perfil abre a tela de destino
@@ -18,7 +39,9 @@ export const listaAlertas = (alertas, app, limite = Infinity) => alertas.length
 export async function render(el, app) {
   const u = app.unidade;
   el.innerHTML = `<h2>${esc(u.nome)}</h2><p class="lead">${u.tipo === "faculdade" ? "Faculdade do complexo" : "Hospital do complexo"} · ${esc(u.sigla)} · unidade ${esc(app.filial)}. ` +
-    `Tudo que precisa de atenção, de todos os módulos, num lugar só.</p><div id="p-un"></div><div id="p-cx"></div>`;
+    `Tudo que precisa de atenção, de todos os módulos, num lugar só.</p>${atalhos(app)}<div id="p-un"></div><div id="p-cx"></div>`;
+  const b = el.querySelector("[data-buscar]");
+  if (b) b.addEventListener("click", () => app.buscar());
   const alvo = el.querySelector("#p-un");
   await carregar(alvo, app, "/api/hm/v1/painel", p => {
     const criticos = p.alertas.filter(a => a.tom === "critico").length;

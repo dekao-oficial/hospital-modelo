@@ -6,6 +6,92 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 03/12/2026 (qui)
 
+### Codecheck geral (fim da Sprint 9)
+- **Como:** de novo, dois revisores independentes, cada um dono dos seus arquivos.
+  - Regras e API: cada defeito foi reproduzido, corrigido e ganhou um teste. O teste foi conferido
+    desfazendo a correção (tem que falhar).
+  - Telas: cerca de 1.900 aberturas de tela (7 perfis × 4 unidades × todas as telas e abas), no
+    celular e no computador, nos temas claro e escuro, com medição de contraste.
+- **Regras e API (o que estava errado):**
+  - **Folha fechada podia mudar:** admitir em novembro (já fechado), programar ou cancelar férias
+    num mês fechado. Agora devolve 409, para o que foi pago não mudar depois.
+  - **ASO inapto valia para o passado:** apagava da folha plantões já trabalhados. Agora vale a partir
+    do dia do exame.
+  - `__proto__` e `constructor` passavam como turno, jornada ou setor (o mesmo erro da Sprint 8, em
+    código novo).
+  - **Acento em mensagem da API e na auditoria** (nomes, funções, a mensagem do 403).
+  - A função que tira acento estava copiada em 8 módulos; agora mora só no `nucleo/util.js`.
+  - Busca: "cecilia" não achava "Cecília", "85" não achava a matrícula 000085, ".." devolvia o plano
+    de contas.
+  - Competência aparecia como `2026-12` nos alertas; agora `12/2026`.
+  - **LGPD:** o alerta de médico ausente, que todo perfil vê, dizia o motivo (afastamento, ASO inapto).
+    Agora diz só "indisponível".
+- **Telas:**
+  - a escala ficava presa num erro ao trocar de unidade;
+  - Enter na busca abria o resultado da busca **anterior**;
+  - um Esc só apagava o texto em vez de fechar a busca;
+  - o holerite se desmontava no celular;
+  - cartões de erro ficavam escondidos atrás do menu de baixo;
+  - na faculdade, os atalhos levavam a telas sem uso (não há leitos);
+  - o foco se perdia depois de gravar;
+  - quatro falhas de contraste;
+  - um link para aba de outro perfil agora explica por que abriu outra.
+- **Ficou como decisão** (no [checklist](08-checklist.md)):
+  - atestado com data num mês de folha fechada;
+  - custo de pessoal de um setor com uma pessoa só.
+- **Testes:** de 159 para 169.
+
+### Sprint 9: pessoas, ambulatório, segurança do paciente e contabilidade
+- **O quê:** quatro módulos que fecham o ciclo do complexo, todos ligados aos que já existiam.
+  - **Pessoas (RH):**
+    - quadro por unidade, ficha e admissão;
+    - férias com até 3 períodos, terço, dobra e título a pagar;
+    - afastamentos (os 15 dias da empresa, CAT);
+    - ASO e vacina (NR-32);
+    - desligamento com rescisão simplificada.
+  - **Escala 12x36:** não é gravada dia a dia; sai do padrão de cada pessoa, menos as ausências, mais
+    as exceções. A troca de plantão só oferece quem não quebra nenhuma regra (interjornada de 11 h,
+    limite de extras, função) e mostra por que os outros não podem.
+  - **Folha:**
+    - INSS e IRRF de 2026, com o redutor da Lei 15.270/2025;
+    - adicional noturno, extras e insalubridade;
+    - fechar gera os títulos (líquido, FGTS, INSS, IRRF), reabrir desfaz;
+    - holerite só para RH e gestão.
+  - **Ambulatório:** a grade é calculada dos médicos do RH (de férias, some sozinho); marcar,
+    confirmar, chegada, atendimento, falta. O retorno com o mesmo médico em 30 dias é gratuito, e o
+    particular gera título a receber.
+  - **Segurança do paciente:**
+    - qualquer perfil notifica, inclusive anônimo, sem rastro nem na auditoria;
+    - o NSP analisa e conclui;
+    - óbito precisa ir ao Notivisa em 72 h;
+    - quedas e lesão por pressão por pacientes-dia.
+  - **Contabilidade:** ninguém digita lançamento. Cada fato dos módulos vira partida dobrada por um LP:
+    nota, consumo, transferência, títulos, baixas, folha, férias, rescisão, depreciação e baixa de bem.
+    Razão, balancete e DRE por unidade e do complexo. O teste confere débito = crédito em toda unidade
+    e todo mês.
+- **UX:**
+  - busca global (lupa ou tecla `/`), que respeita o perfil;
+  - atalhos por perfil no painel;
+  - tabelas viram cartões no celular;
+  - tema claro, escuro ou do aparelho;
+  - aviso de sem internet;
+  - números grandes compactos nos indicadores (R$ 1,2 mi), com o valor inteiro para leitor de tela.
+- **O que a pesquisa corrigiu:**
+  - a DRE do Protheus é o **CTBR510** (o CTBR500 é o balanço);
+  - a rescisão é a **SRG** (a SRH é só férias);
+  - quem gera os títulos da folha é o **GPEM650** (o GPEM670 integra com o financeiro);
+  - a IN SRT 1/1989 foi revogada: o sábado como dia útil está agora na IN MTP 2/2021.
+
+  Tudo em [04-fontes-tdn.md](04-fontes-tdn.md).
+- **Decisões que dependem do hospital:** viraram o [checklist](08-checklist.md). Exemplos:
+  - convenção coletiva;
+  - situação fiscal (CEBAS);
+  - feriados;
+  - mínimos da escala;
+  - provisão de férias;
+  - saldo de abertura;
+  - regras do NSP.
+
 ### Codecheck geral do sistema (fim da Sprint 8)
 - **Como:** dois revisores independentes. Um revisou as regras e a API, com cerca de 1,8 milhão de chamadas com
   dado errado de propósito. O outro revisou as telas, percorrendo 6 perfis × 4 unidades × todas as telas no tamanho

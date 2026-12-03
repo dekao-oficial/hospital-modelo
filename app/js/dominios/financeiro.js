@@ -12,10 +12,11 @@
  *   Ex.: saldo 1.000, juros 20, desconto 0 -> pagar 1.020 quita o título.
  */
 import { ok, erro, arred, texto, ehObjeto, somar, diasDaQuery, agrupar } from "../nucleo/util.js";
-import { somaDias, diasEntre, isoValido } from "../nucleo/datas.js";
+import { somaDias, somaMeses, diasEntre, isoValido } from "../nucleo/datas.js";
 import { criarTituloPagar, criarTituloReceber, descCC } from "./cadastros.js";
 import { consumoProjeto } from "./academico.js";
 import { depreciacaoPorCC } from "./patrimonio.js";
+import { folhaDe } from "./rh.js";
 
 export const id = "financeiro";
 
@@ -311,8 +312,8 @@ export const rotas = [
   {
     rota: "GET /api/hm/v1/custos",
     papeis: ["financeiro", "suprimentos"],
-    descricao: "Custo de consumo da unidade (SD3, TM 501 a 998, sem estorno) por centro de custo, produto ou tipo",
-    fn: ({ E, filial, query, hoje }) => {
+    descricao: "Custo de consumo da unidade (SD3, TM 501 a 998, sem estorno) por centro de custo, produto ou tipo; por setor, tambem depreciacao e pessoal do mes",
+    fn: ({ E, filial, query, hoje, papel }) => {
       const dias = diasDaQuery(query, 30);
       if (dias === null) return erro(400, "Parametro dias deve ser inteiro entre 0 e 365.");
       const por = texto(query.agrupar) || "cc";
@@ -326,6 +327,13 @@ export const rotas = [
         const porCC = Object.entries(dep).map(([cc, valor]) => ({ chave: cc, descricao: descCC(E, filial, cc), valor }))
           .sort((a, b) => b.valor - a.valor);
         r.depreciacaoMensal = { total: arred(somar(porCC, d => d.valor)), porCC };
+        // Pessoal: custo da empresa (bruto + FGTS + patronal) da folha do mês passado, por setor. So Financeiro e Gestao (LGPD)
+        if (["financeiro", "gestor"].includes(papel)) {
+          const competencia = somaMeses(hoje.slice(0, 7) + "-01", -1).slice(0, 7);
+          const f = folhaDe(E, filial, competencia);
+          r.pessoalMensal = { competencia, status: f.status, total: f.totais.custoEmpresa,
+            porCC: f.porCC.map(c => ({ chave: c.centroCusto, descricao: c.descricao, valor: c.custoEmpresa, funcionarios: c.funcionarios })) };
+        }
       }
       return ok(r);
     }

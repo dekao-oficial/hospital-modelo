@@ -11,7 +11,7 @@
  *   novoDoc(E) -> número do documento da SD3
  * Regra de ouro: CONFERIR TUDO antes e só depois gravar. Se algo falhar no meio, o roteador desfaz (transação).
  */
-import { ok, erro, proximo, arred, texto, ehObjeto, diasDaQuery, somar } from "../nucleo/util.js";
+import { ok, erro, proximo, arred, texto, ehObjeto, diasDaQuery, somar, semAcento, chaveBusca } from "../nucleo/util.js";
 import { somaDias, diasEntre, isoValido } from "../nucleo/datas.js";
 import { validaCC, descCC, existe } from "./cadastros.js";
 
@@ -246,9 +246,6 @@ export function gravarEntrada(E, filial, cod, lote, validade, quantidade) {
   }
 }
 
-// NFKD também troca "º" por "o" (Luva nº 7,5 -> Luva no 7,5)
-const semAcento = s => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "");
-
 export const descricaoItem = (E, l) => {
   const p = E.produtos[l.produto];
   return { produto: l.produto, descricao: p.desc, local: l.local, unidade: p.um, lote: l.lote,
@@ -265,7 +262,7 @@ export function planejarItens(E, filial, itens, hoje) {
   for (const it of itens) {
     if (!ehObjeto(it) || typeof it.produto !== "string" || typeof it.quantidade !== "number")
       return { erro: erro(400, "Cada item precisa de produto (texto) e quantidade (numero).") };
-    if (!existe(E.produtos, it.produto)) return { erro: erro(422, `Produto ${it.produto} nao encontrado.`) };
+    if (!existe(E.produtos, it.produto)) return { erro: erro(422, `Produto ${semAcento(it.produto)} nao encontrado.`) };
     if (!(it.quantidade > 0) || arred(it.quantidade, 2) !== it.quantidade)
       return { erro: erro(422, `Quantidade invalida para ${it.produto} (maior que zero, ate 2 casas).`) };
     total.set(it.produto, arred((total.get(it.produto) || 0) + it.quantidade, 4));
@@ -348,6 +345,13 @@ export function alertasEstoque(E, filial, hoje, dias = DIAS_AVISO) {
   return { dias, pontoPedido: abaixo, lotes: lotesAlerta };
 }
 
+// Busca global: materiais por código ou descrição (sem acento), com o saldo da unidade
+export function buscar(E, filial, q) {
+  const s = chaveBusca(q), cod = q.toUpperCase();
+  return Object.entries(E.produtos).filter(([c, p]) => c === cod || (s.length >= 3 && (chaveBusca(p.desc).includes(s) || c.includes(cod)))).slice(0, 8)
+    .map(([c, p]) => ({ tipo: "Material", titulo: p.desc, detalhe: `${c} · saldo ${saldoArmazem(E, filial, c)} ${p.um || ""}`.trim(), link: `#/estoque/saldo/${c}` }));
+}
+
 export function alertas(E, filial, hoje) {
   const a = alertasEstoque(E, filial, hoje);
   const r = [];
@@ -391,7 +395,7 @@ export const rotas = [
       const cod = texto(query.produto);
       if (!cod) return erro(400, "Informe o produto (parametro produto).");
       const p = existe(E.produtos, cod) && E.produtos[cod];
-      if (!p) return erro(404, `Produto ${cod} nao encontrado.`);
+      if (!p) return erro(404, `Produto ${semAcento(cod)} nao encontrado.`);
       const local = texto(query.local) || p.local;
       const mesmoLocal = local === p.local; // a demonstração tem um armazém por produto
       return ok({
@@ -453,7 +457,7 @@ export const rotas = [
       if (projeto) {
         // O projeto é de uma unidade (a faculdade): outra unidade não gasta a verba dele com o estoque dela
         const prj = (E.projetos || []).find(p => p.codigo === projeto && p.filial === filial);
-        if (!prj) return erro(422, `Projeto ${projeto} nao encontrado nesta unidade.`);
+        if (!prj) return erro(422, `Projeto ${semAcento(projeto)} nao encontrado nesta unidade.`);
         if (prj.status !== "ativo") return erro(422, `Projeto ${projeto} nao esta ativo.`);
       }
       const plano = planejarItens(E, filial, corpo.itens, hoje);

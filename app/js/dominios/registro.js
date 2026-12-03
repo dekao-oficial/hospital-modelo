@@ -10,6 +10,10 @@ import * as suprimentos from "./suprimentos.js";
 import * as financeiro from "./financeiro.js";
 import * as patrimonio from "./patrimonio.js";
 import * as academico from "./academico.js";
+import * as rh from "./rh.js";
+import * as agenda from "./agenda.js";
+import * as qualidade from "./qualidade.js";
+import * as contabil from "./contabil.js";
 import * as painel from "./painel.js";
 
-export const DOMINIOS = [cadastros, estoque, academico, assistencial, cirurgia, suprimentos, financeiro, patrimonio, painel];
+export const DOMINIOS = [cadastros, estoque, academico, assistencial, cirurgia, suprimentos, financeiro, patrimonio, rh, agenda, qualidade, contabil, painel];

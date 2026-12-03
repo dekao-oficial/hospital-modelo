@@ -1,4 +1,4 @@
-# 07 · O sistema do complexo (app, Sprint 8)
+# 07 · O sistema do complexo (app, Sprints 8 e 9)
 
 O app da Sprint 7 controlava só o estoque de um hospital. Na Sprint 8 ele virou o sistema do
 **Complexo Hospital Modelo** (fictício): três hospitais e uma faculdade de saúde, cada um como uma
@@ -13,6 +13,11 @@ O app da Sprint 7 controlava só o estoque de um hospital. Na Sprint 8 ele virou
 
 > Tudo é inventado: nomes de unidades, pacientes, médicos, fornecedores, valores. Nenhum dado
 > real de pessoa ou instituição.
+
+Na Sprint 9 entraram quatro módulos que fecham o ciclo do complexo: **Pessoas** (RH, escala de
+plantão e folha), **Ambulatório** (agenda de consultas), **Segurança do paciente** (notificação de
+incidentes) e **Contabilidade** (razão, balancete e DRE gerados dos outros módulos). Também entraram a
+busca global, os atalhos por perfil, o tema claro/escuro e as tabelas em cartões no celular.
 
 ## 1. Arquitetura em uma figura
 
@@ -52,6 +57,11 @@ respondendo: chama `app.chamar(metodo, caminho, corpo)` e recebe `{status, corpo
   `GetSXENum`. Se a gravação falhar, o roteador desfaz tudo, inclusive o número.
 - **Datas** em texto ISO `AAAA-MM-DD` (comparam e ordenam como texto). Funções em `nucleo/datas.js`.
 - **Dinheiro e quantidade** sempre com `arred()` (o `Round()` do ADVPL).
+- **Texto sem acento** com `semAcento()` (mensagens da API, auditoria) e **busca** com `chaveBusca()`
+  (sem acento e minúscula), os dois em `nucleo/util.js`: um lugar só, um teste confere que nenhum
+  domínio tem cópia própria. Competência na tela como `12/2026` (`mesAno()`, em `nucleo/datas.js`), nunca `2026-12`.
+- **Folha fechada trava o mês**: admissão, férias e cancelamento de férias numa competência fechada
+  devolvem 409 ("reabra a folha"), para o que foi pago não mudar depois.
 - **Semente** relativa a `hoje` (validades, datas de entrada, vencimentos), para a demonstração
   nunca envelhecer, e determinística (sorteador com semente fixa): o mesmo dia gera os mesmos dados.
 - **Conferir tudo antes de gravar.** A função valida, planeja e só então grava. Se mesmo assim algo
@@ -71,14 +81,21 @@ export function alertas(E, filial, hoje)    { return [{ tom: "critico" | "atenca
 export function indicadores(E, filial, hoje) { return [{ rotulo: "...", valor: 12, formato: "moeda" | "pct" | undefined, tom, link, detalhe, destaque: true }]; }
 ```
 
-- `ctx` = `{ E, hoje, agora, filial, papel, params, corpo, query, registro, catalogo, dominios }`.
+- `ctx` = `{ E, hoje, agora, filial, papel, params, corpo, query, registro, anonimo, catalogo, dominios }`.
+- `ctx.anonimo = true`: a auditoria grava o perfil como `"-"` (notificação anônima de incidente: quem
+  notifica não pode ser identificado nem pelo log).
+- `buscar(E, filial, q, papel)` (opcional): devolve `[{tipo, titulo, detalhe, link}]` para a busca global
+  (`GET /api/hm/v1/busca`). Cada domínio só devolve o que aquele perfil pode ver: funcionário para RH
+  e assistencial (sem salário), paciente para assistencial, farmácia e financeiro, conta contábil
+  para financeiro. A tela ainda esconde o resultado cuja tela o perfil não abre.
 - `papeis` ausente = todos os perfis. O perfil **gestor** passa em tudo.
 - `ctx.registro`: resumo humano da gravação, vai para a auditoria (sem acento).
 - `indicadores[].destaque = true`: o indicador vira coluna na "Visão do complexo" do painel.
 - `alertas` e `indicadores` são chamados para **cada** unidade: devolva lista vazia quando não se aplica
   (ex.: leitos na faculdade).
 - A ordem das sementes está em `dominios/registro.js`:
-  `cadastros, estoque, academico, assistencial, cirurgia, suprimentos, financeiro, patrimonio, painel`.
+  `cadastros, estoque, academico, assistencial, cirurgia, suprimentos, financeiro, patrimonio, rh, agenda, qualidade, contabil, painel`.
+  A contabilidade não tem semente: o razão é calculado dos outros módulos a cada consulta.
 
 ## 4. Perfis (papéis)
 
@@ -90,6 +107,12 @@ export function indicadores(E, filial, hoje) { return [{ rotulo: "...", valor: 1
 | suprimentos | Compras | solicitações, aprovação, pedidos, recebimento |
 | financeiro | Financeiro e controladoria | contas a pagar e receber, custos, patrimônio, visão do complexo |
 | academico | Ensino e pesquisa | cursos, alunos, estágios, projetos de pesquisa |
+| rh | Departamento pessoal | funcionários, férias, afastamentos, saúde ocupacional, escala, folha e holerites |
+
+Financeiro também vê a **contabilidade** (DRE, balancete, razão) e o custo de pessoal por setor;
+salário individual e holerite ficam só com RH e gestão (LGPD: dado pessoal que não é preciso para
+a função do outro perfil). Notificação de incidente pode ser feita por qualquer perfil, inclusive
+anônima.
 
 No app o perfil é escolhido no alto da tela (simulação). Num Protheus de verdade o perfil viria do
 usuário logado (token do REST), nunca de um header que o próprio app escolhe.
@@ -111,8 +134,16 @@ usuário logado (token do REST), nunca de um header que o próprio app escolhe.
 | `se2` | SE2 | financeiro | suprimentos (nota) e patrimônio (manutenção externa) via `criarTituloPagar` |
 | `sn1, manutencoes` | SN1/SN3, (manutenção) | patrimonio | — |
 | `cursos, alunos, estagios` | (específico) | academico | — |
+| `funcoes, funcionarios` | SRJ, SRA | rh | — |
+| `ferias, afastamentos` | SRF/SRH, SR8 | rh | — |
+| `plantoes` | (escala; no Protheus, Ponto Eletrônico) | rh | — |
+| `folhas` | SRC/SRD (movimento e acumulado) | rh | — |
+| `rh.implantacao` | (parâmetro) | rh | — (primeira competência do sistema; a contabilidade começa nela) |
+| `consultas` | (agenda do SIGAHSP: conferir no TDN) | agenda | — |
+| `notificacoes` | (específico) | qualidade | — |
+| razão contábil | CT1 (plano), CT5 (LP), CT2 (lançamentos) | contabil | **não é gravado**: nasce dos fatos dos módulos a cada consulta |
 | `projetos` | (específico) | academico | — |
-| `auditoria, seq` | (log) | roteador | todos via `proximo` |
+| `auditoria, seq` | (log) | roteador | todos via `proximo` (chaves novas: `SRA`, `SRH`, `SR8`, `PLT`, `AMB`, `NSP`) |
 
 ### Funções compartilhadas
 
@@ -128,6 +159,17 @@ usuário logado (token do REST), nunca de um header que o próprio app escolhe.
   **Consumo** (custo de setor) = SD3 com TM de 501 a 998 e `estorno: false`. Transferência (999/499) não é consumo.
 - **assistencial.js**: `paciente(E, prontuario)`, `internacaoAtiva(E, filial, prontuario)`, `leito(E, filial, codigo)`.
 - **academico.js**: `projeto(E, codigo)`, `consumoProjeto(E, codigo)`.
+- **rh.js**: `funcionario(E, filial, matricula)`, `ausencia(E, f, data)` (férias, afastamento, desligado,
+  ASO inapto: "" = disponível), `impedimento(E, f, data, turno)` (todas as regras da escala),
+  `calcularFolha`, `folhaDe(E, filial, competencia)`, `custoPessoalPorCC`, `calcInss`, `calcIrrf`.
+  A folha gera os títulos a pagar (líquido, FGTS, INSS, IRRF) via `criarTituloPagar`.
+- **agenda.js**: `horarios(E, f, data)` (grade calculada, não gravada), `valorDa` (tabela + retorno
+  gratuito), `recusa` (por que uma ação não pode). Consulta particular atendida gera SE1.
+- **qualidade.js**: `resumo(E, filial, hoje, dias)` (indicadores por 1.000 pacientes-dia),
+  `prazoNotivisa(n)`.
+- **contabil.js**: `razao(E, filial, de, ate, hoje)` → `{lancamentos, pendencias}`, `balancete(lancamentos)`,
+  `dre(lancamentos)`, `PLANO`, `LPS`. Cada LP é uma função que lê os fatos de um módulo (SD3, SF1, SE1,
+  SE2, folha, férias, rescisão, depreciação) e devolve lançamentos em partida dobrada.
 
 ## 6. Contrato de uma tela (`js/telas/<id>.js`)
 
@@ -135,9 +177,14 @@ usuário logado (token do REST), nunca de um header que o próprio app escolhe.
 export async function render(el, app, sub) { /* desenha dentro de el (uma <section> nova) */ }
 ```
 
-- `sub` é o resto do hash: `#/estoque/alertas` → `sub = "alertas"`.
+- `sub` é o resto do hash: `#/estoque/alertas` → `sub = "alertas"`; `#/estoque/saldo/MAT000104` →
+  `sub = "saldo/MAT000104"` (a aba e o registro: é assim que a busca global abre o item certo).
 - `app`: `chamar(metodo, caminho, corpo)`, `filial`, `papel`, `cad` (cadastros), `unidade`, `hoje`,
-  `pode(papeis)`, `navegar(hash)`, `toast(msg, tom)`, `confirmar(msg, {ok, perigo})`, `recarregarCadastros()`.
+  `pode(papeis)`, `navegar(hash)`, `toast(msg, tom)`, `confirmar(msg, {ok, perigo})`, `recarregarCadastros()`,
+  `trocarFilial(filial, hash)`, `buscar()` (abre a busca global), `tema` / `definirTema("auto"|"claro"|"escuro")`.
+- `tabela()` do `ui.js` vira **cartões** em tela estreita (até 640 px): cada linha é um cartão, a
+  primeira coluna é o título e as outras aparecem como "rótulo: valor". Tabela feita à mão (DRE,
+  balancete, holerite) continua tabela, com rolagem lateral.
 - Peças prontas: `ui.js` (formatação, tabela, KPIs, gráficos, formulários, avisos) e
   `telas/comum.js` (`montarAbas`, `carregar`, `mostrarResultado`, `blocoItens`/`ligarItens`/`lerItens`,
   `comBotao`, `tabelaItens`, opções de produtos, centros de custo, unidades e fornecedores).
@@ -153,10 +200,14 @@ export async function render(el, app, sub) { /* desenha dentro de el (uma <secti
 |---|---|---|
 | Início | Painel (alertas de todos os módulos, números, visão do complexo) | `telas/painel.js` |
 | Assistencial | Pacientes · Leitos e internação · Centro cirúrgico · Farmácia | `pacientes.js`, `leitos.js`, `cirurgias.js`, `farmacia.js` |
+| Assistencial | Ambulatório · Segurança do paciente | `agenda.js`, `qualidade.js` |
 | Suprimentos | Estoque · Compras · Recebimento | `estoque.js`, `compras.js`, `recebimento.js` |
-| Administrativo | Financeiro · Custos · Patrimônio | `financeiro.js`, `custos.js`, `patrimonio.js` |
+| Pessoas | Pessoas (quadro, ficha, férias, saúde, admissão) · Escala de plantão · Folha de pagamento | `rh.js`, `escala.js`, `folha.js` |
+| Administrativo | Financeiro · Contabilidade · Custos · Patrimônio | `financeiro.js`, `contabil.js`, `custos.js`, `patrimonio.js` |
 | Acadêmico | Ensino · Pesquisa | `ensino.js`, `pesquisa.js` |
 | Sistema | Alertas · Auditoria · Sobre e conexão | `alertas.js`, `auditoria.js`, `sobre.js` |
+
+A **busca global** (lupa no alto ou tecla `/`) fica em `js/busca.js`, também carregada à parte.
 
 Cada tela é um módulo carregado **só quando aberto** (`import()` dinâmico). O service worker guarda
 todos para o app abrir sem internet; a lista é gerada por `npm run casca` e um teste confere.
@@ -176,6 +227,18 @@ todos para o app abrir sem internet; a lista é gerada por `npm run casca` e um 
    de materiais do projeto.
 6. **Patrimônio → financeiro**: a manutenção externa de um equipamento gera título a pagar.
 7. **Faculdade → financeiro**: as mensalidades do mês viram títulos a receber da unidade 04.
+8. **RH → escala**: férias, afastamento, desligamento e ASO vencido ou inapto tiram a pessoa da escala
+   sozinhos; a troca de plantão só oferece quem não quebra nenhuma regra (interjornada de 11 h,
+   limite de extras, função do grupo).
+9. **RH → ambulatório**: médico admitido já tem agenda (a grade é calculada); de férias, some dela.
+10. **Folha → financeiro + custos**: fechar a competência gera os títulos a pagar (líquido, FGTS, INSS,
+    IRRF) e o custo de pessoal por centro de custo aparece em *Custos* (só financeiro e gestão).
+11. **Ambulatório → financeiro**: consulta particular atendida gera título a receber do paciente.
+12. **Leitos → segurança do paciente**: os indicadores usam pacientes-dia das internações (quedas e
+    lesões por pressão por 1.000 pacientes-dia).
+13. **Todos → contabilidade**: cada fato (consumo, nota, título, baixa, folha, férias, rescisão,
+    depreciação, baixa de bem) vira lançamento por um LP. Nada é digitado na contabilidade; um fato
+    de conta de resultado sem centro de custo aparece como pendência.
 
 ## 9. Como rodar e testar
 
@@ -195,7 +258,7 @@ Gerado a partir do próprio roteador (`npm run rotas`); um teste falha se esta t
 A mesma lista sai da API em `GET /api/hm/v1/rotas` e aparece na tela *Sobre e conexão*.
 
 <!-- ROTAS:INICIO (gerado por npm run rotas; nao editar a mao) -->
-70 rotas em 9 domínios. Prefixo: `/api/hm/v1`.
+106 rotas em 13 domínios. Prefixo: `/api/hm/v1`.
 
 **cadastros** (2)
 
@@ -289,7 +352,7 @@ A mesma lista sai da API em `GET /api/hm/v1/rotas` e aparece na tela *Sobre e co
 | POST | `/api/hm/v1/titulos-receber/:numero/baixa` | financeiro | Baixa (recebimento) total ou parcial de um titulo a receber, com juros e desconto (FINA070) |
 | POST | `/api/hm/v1/titulos-pagar/:numero/baixa` | financeiro | Baixa (pagamento) total ou parcial de um titulo a pagar, com juros e desconto (FINA080) |
 | GET | `/api/hm/v1/fluxo-caixa` | financeiro | Fluxo de caixa: titulos em aberto a receber e a pagar por semana e saldo projetado (FINC020) |
-| GET | `/api/hm/v1/custos` | financeiro, suprimentos | Custo de consumo da unidade (SD3, TM 501 a 998, sem estorno) por centro de custo, produto ou tipo |
+| GET | `/api/hm/v1/custos` | financeiro, suprimentos | Custo de consumo da unidade (SD3, TM 501 a 998, sem estorno) por centro de custo, produto ou tipo; por setor, tambem depreciacao e pessoal do mes |
 | GET | `/api/hm/v1/custos/complexo` | financeiro | Custo de consumo de cada unidade do complexo, separado em material de consumo (MC) e medicamento (ME) |
 | GET | `/api/hm/v1/custos/projetos` | financeiro, suprimentos, academico | Projetos de pesquisa da unidade: verba de materiais, consumo (SD3 com projeto) e percentual usado |
 
@@ -304,11 +367,67 @@ A mesma lista sai da API em `GET /api/hm/v1/rotas` e aparece na tela *Sobre e co
 | POST | `/api/hm/v1/manutencoes/:numero/concluir` | suprimentos, financeiro | Conclui a ordem de manutencao; o bem volta a ativo. Externa com custo gera titulo a pagar (SE2) |
 | POST | `/api/hm/v1/bens/:codigo/baixa` | financeiro | Baixa do bem (venda, perda, obsolescencia): a depreciacao para na data da baixa |
 
-**painel** (3)
+**rh** (16)
+
+| Método | Caminho | Perfis | O que faz |
+|---|---|---|---|
+| GET | `/api/hm/v1/rh/parametros` | rh, assistencial, financeiro | Parametros do RH: funcoes (SRJ), escala minima por setor, turnos, tabelas de INSS e IRRF do ano e regras da casa |
+| GET | `/api/hm/v1/funcionarios` | rh, assistencial | Quadro de pessoal da unidade (SRA): filtros setor, situacao (ativo, ferias, afastado, desligado, todos) e busca por nome |
+| GET | `/api/hm/v1/funcionarios/:matricula` | rh, assistencial | Ficha do funcionario: dados, periodos de ferias com saldo, ferias, afastamentos, ASO e proximos plantoes |
+| POST | `/api/hm/v1/funcionarios` | rh | Admissao (GPEA010): matricula automatica, funcao, setor validado por U_HMVLDCC, piso salarial, conselho e ASO admissional |
+| POST | `/api/hm/v1/funcionarios/:matricula/ferias` | rh | Programa ferias (CLT 134 a 145): periodo mais antigo com saldo, ate 3 periodos (um com 14+ dias), terco, dobra e titulo a pagar |
+| POST | `/api/hm/v1/ferias/:numero/cancelar` | rh | Cancela ferias que ainda nao comecaram; o titulo a pagar sem baixa eh excluido (FINA050) |
+| GET | `/api/hm/v1/ferias` | rh | Painel de ferias: periodos com saldo (vencidas, a vencer, em dia) e ferias programadas ou em gozo |
+| POST | `/api/hm/v1/funcionarios/:matricula/afastamentos` | rh | Afastamento (SR8): doenca, acidente de trabalho ou maternidade. Doenca e acidente: empresa paga 15 dias, depois INSS |
+| POST | `/api/hm/v1/funcionarios/:matricula/aso` | rh | Registra o ASO periodico (apto ou inapto; validade de 12 meses) e, se aplicada, a vacina de hepatite B (NR-32) |
+| POST | `/api/hm/v1/funcionarios/:matricula/desligamento` | rh | Desligamento com rescisao simplificada (GPEM040, SRG): saldo, aviso, ferias, 13o, multa do FGTS e titulo a pagar em 10 dias |
+| GET | `/api/hm/v1/escala` | rh, assistencial | Escala de plantao de um setor (12x36): dias x turnos com quem esta, quem faltou e o que falta para o minimo |
+| GET | `/api/hm/v1/escala/candidatos` | rh, assistencial | Quem pode cobrir um plantao (setor, data, turno, grupo): cada profissional da unidade com o motivo se nao puder |
+| POST | `/api/hm/v1/escala/plantoes` | rh, assistencial | Plantao extra (cobre falta; vira hora extra na folha) ou troca (substitui alguem): interjornada de 11h, ASO e limite de extras |
+| GET | `/api/hm/v1/folha` | rh, financeiro | Folha da competencia (AAAA-MM): previa calculada ou foto da folha fechada; holerites so para RH e Gestao (LGPD) |
+| POST | `/api/hm/v1/folha/:competencia/fechar` | rh | Fecha a folha: grava a foto e gera no financeiro o liquido (5o dia util) e as guias de FGTS, INSS e IRRF (dia 20) |
+| POST | `/api/hm/v1/folha/:competencia/reabrir` | rh | Reabre a ultima folha fechada, se nenhum titulo dela foi pago (os titulos sao excluidos) |
+
+**agenda** (9)
+
+| Método | Caminho | Perfis | O que faz |
+|---|---|---|---|
+| GET | `/api/hm/v1/consultas/opcoes` | assistencial, financeiro | Opcoes do ambulatorio: medicos da unidade com especialidade e grade, convenios com valor, pacientes e regras |
+| GET | `/api/hm/v1/consultas/agenda` | assistencial, financeiro | Agenda do ambulatorio num dia (data=AAAA-MM-DD, padrao hoje; medico=matricula): horarios livres e ocupados de cada medico |
+| GET | `/api/hm/v1/consultas/indicadores` | assistencial, financeiro | Indicadores do ambulatorio: consultas de hoje, taxa de faltas em 30 dias, ocupacao da agenda em 7 dias e faturamento por convenio |
+| POST | `/api/hm/v1/consultas` | assistencial | Marca consulta: horario livre da grade do medico, de hoje ate 60 dias, medico presente no dia, paciente sem outra consulta no horario |
+| POST | `/api/hm/v1/consultas/:numero/confirmar` | assistencial | Confirma a presenca do paciente (agendada -> confirmada), antes do horario e com o medico presente no dia |
+| POST | `/api/hm/v1/consultas/:numero/chegada` | assistencial | Registra a chegada do paciente (check-in), so no dia da consulta e com o medico presente |
+| POST | `/api/hm/v1/consultas/:numero/atender` | assistencial | Registra o atendimento (so depois da chegada). Particular gera titulo a receber (SE1); convenio vai para o faturamento; SUS sem cobranca |
+| POST | `/api/hm/v1/consultas/:numero/falta` | assistencial | Registra a falta do paciente: no dia (depois do horario) ou depois, sem chegada registrada |
+| POST | `/api/hm/v1/consultas/:numero/cancelar` | assistencial | Cancela a consulta com motivo, antes do horario (medico ausente: a qualquer hora); o horario fica livre |
+
+**qualidade** (6)
+
+| Método | Caminho | Perfis | O que faz |
+|---|---|---|---|
+| POST | `/api/hm/v1/notificacoes` | todos | Notifica um incidente ao NSP (qualquer perfil; pode ser anonima): ocorrencia ate 30 dias, setor (CC), tipo e dano |
+| GET | `/api/hm/v1/notificacoes` | assistencial | Notificacoes da unidade para o NSP (status: aberta, em-analise, concluida, pendentes ou todas; tipo), com prazo do Notivisa |
+| GET | `/api/hm/v1/notificacoes/indicadores` | todos | Indicadores do NSP (dias=N, padrao 30): quedas por 1.000 pacientes-dia, incidencia de lesao por pressao, abertas e Notivisa |
+| POST | `/api/hm/v1/notificacoes/:numero/analise` | assistencial | Registra ou atualiza a analise do NSP (responsavel, causa raiz, acoes); a notificacao passa a em-analise |
+| POST | `/api/hm/v1/notificacoes/:numero/concluir` | assistencial | Conclui a notificacao em analise. Dano grave ou obito exige causa raiz e acao; obito exige o envio ao Notivisa |
+| POST | `/api/hm/v1/notificacoes/:numero/notivisa` | assistencial | Registra o envio da notificacao ao Notivisa (data e protocolo); obito tem prazo de 72 h (RDC 36/2013, art. 10) |
+
+**contabil** (4)
+
+| Método | Caminho | Perfis | O que faz |
+|---|---|---|---|
+| GET | `/api/hm/v1/contabil/plano` | financeiro | Plano de contas (CT1) e lancamentos padrao (CT5) usados na contabilizacao automatica |
+| GET | `/api/hm/v1/contabil/lancamentos` | financeiro | Lancamentos (CT2) da competencia, derivados dos modulos. Filtros: conta (analitica), lp e cc |
+| GET | `/api/hm/v1/contabil/balancete` | financeiro | Balancete de verificacao do movimento da competencia: debito, credito e saldo por conta (debitos = creditos) |
+| GET | `/api/hm/v1/contabil/dre` | financeiro | Demonstracao do resultado da competencia e da anterior (escopo unidade ou complexo, com o resultado de cada unidade) |
+
+**painel** (4)
 
 | Método | Caminho | Perfis | O que faz |
 |---|---|---|---|
 | GET | `/api/hm/v1/painel` | todos | Indicadores e alertas da unidade, de todos os modulos |
 | GET | `/api/hm/v1/painel/complexo` | financeiro | Visao do complexo: resumo de cada unidade lado a lado |
+| GET | `/api/hm/v1/busca` | todos | Busca global da unidade: cada modulo procura o que conhece (funcionario, paciente, material, consulta, conta) e so devolve o que o perfil pode ver |
 | GET | `/api/hm/v1/auditoria` | todos | Quem fez o que: todas as gravacoes que deram certo, da mais recente para a mais antiga |
 <!-- ROTAS:FIM -->

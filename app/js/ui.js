@@ -39,10 +39,17 @@ export const chip = (texto, tom = "") => `<span class="chip ${tom}">${esc(texto)
 const ICONE_TOM = { critico: "⛔", atencao: "⚠", info: "ℹ", ok: "✓" };
 export const iconeTom = tom => ICONE_TOM[tom] || "";
 
+// Dinheiro grande no bloco de indicador vira "R$ 254 mil" (não quebra no meio do número no celular);
+// o valor exato fica na dica do mouse e no leitor de tela.
+const moedaCurta = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
+const valorKpi = k => (k.formato === "moeda" && Math.abs(Number(k.valor) || 0) >= 100000
+  ? `<b class="kpi-val" title="${moeda(k.valor)}"><span aria-hidden="true">${moedaCurta(k.valor)}</span><span class="sr">${moeda(k.valor)}</span></b>`
+  : `<b class="kpi-val">${formatar(k.valor, k.formato)}</b>`);
+
 /** Indicadores em blocos: [{rotulo, valor, formato, detalhe, tom, link}] */
 export function kpis(lista) {
   return `<div class="kpis">${lista.map(k => {
-    const corpo = `<span class="kpi-rot">${esc(k.rotulo)}</span><b class="kpi-val">${formatar(k.valor, k.formato)}</b>` +
+    const corpo = `<span class="kpi-rot">${esc(k.rotulo)}</span>${valorKpi(k)}` +
       (k.detalhe ? `<span class="kpi-det">${esc(k.detalhe)}</span>` : "") +
       (k.tom ? `<span class="kpi-tom ${k.tom}">${iconeTom(k.tom)} ${k.tom === "critico" ? "crítico" : k.tom === "atencao" ? "atenção" : k.tom === "ok" ? "ok" : ""}</span>` : "");
     return k.link ? `<a class="kpi ${k.tom || ""}" href="${esc(k.link)}">${corpo}</a>` : `<div class="kpi ${k.tom || ""}">${corpo}</div>`;
@@ -52,11 +59,14 @@ export function kpis(lista) {
 /**
  * Tabela. colunas: [{rotulo, f: linha => HTML já escapado, n: true (número, alinha à direita)}]
  * Para texto puro use esc() dentro de f.
+ * No celular (até 640px) cada linha vira um cartão: a 1ª coluna é o título e as outras levam o rótulo
+ * da coluna em cima (data-rotulo + CSS), sem rolagem lateral.
  */
 export function tabela({ colunas, linhas, vazio: msgVazio = "Nada para mostrar.", legenda = "" }) {
   if (!linhas.length) return vazio(msgVazio);
-  return `<div class="tabela-rolagem"><table>${legenda ? `<caption>${esc(legenda)}</caption>` : ""}<thead><tr>${colunas.map(c => `<th scope="col"${c.n ? ' class="n"' : ""}>${esc(c.rotulo)}</th>`).join("")}</tr></thead>` +
-    `<tbody>${linhas.map(l => `<tr>${colunas.map(c => `<td${c.n ? ' class="n"' : ""}>${c.f(l)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  // coluna sem rótulo (a dos botões) ganha um nome só para leitor de tela: cabeçalho vazio não diz o que a coluna é
+  return `<div class="tabela-rolagem"><table class="cartoes">${legenda ? `<caption>${esc(legenda)}</caption>` : ""}<thead><tr>${colunas.map(c => `<th scope="col"${c.n ? ' class="n"' : ""}>${c.rotulo ? esc(c.rotulo) : `<span class="sr">Ações</span>`}</th>`).join("")}</tr></thead>` +
+    `<tbody>${linhas.map(l => `<tr>${colunas.map(c => `<td data-rotulo="${esc(c.rotulo)}"${c.n ? ' class="n"' : ""}><div class="cel">${c.f(l)}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 /** Controle segmentado (sub-abas de uma tela). Cada botão leva data-seg="id". */
