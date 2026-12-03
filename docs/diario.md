@@ -6,6 +6,15 @@ Resumo curto de cada etapa: o que foi feito, por quê e onde está. A entrada ma
 
 ## 02/12/2026 (qua)
 
+### Sprint 6: defesa
+- **O quê:**
+  - [roteiro de 10 minutos](../preparacao/apresentacao-10min.md), com versão de 3 minutos e checklist do dia;
+  - [banco de 49 perguntas com respostas](../preparacao/perguntas-banca.md), de dicionário a situações do dia a dia, e 4 perguntas para fazer à banca;
+  - [pendências](05-pendencias.md): os 12 `TODO` do código em ordem de risco (o que quebra primeiro), com como eu confirmaria cada um.
+- **Guia de estudo:** 7 sprints concluídas, 69 perguntas de treino.
+- **Revisão do que fica público:** fontes e `docs/` não citam instituição real nem dados pessoais. A pasta `preparacao/` tem a pesquisa de contexto e o guia: sai antes de o repositório ficar público.
+- **Falta (só você pode fazer):** treinar a fala em voz alta com cronômetro e responder ao treino sem consultar.
+
 ### Sprint 5: automação e celular
 - **O quê:**
   - [HMEST004.prw](../src/jobs/HMEST004.prw): job diário que avisa por e-mail os materiais abaixo do ponto de pedido e os lotes vencidos ou vencendo;
